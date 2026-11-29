@@ -29,7 +29,7 @@ A new style or badge reaches users only when the `version` in `../plugins/diagra
 
 ## Pages around a diagram
 
-`page.js` puts one model on a page: a **layout** picked by the reader's job, a **look**, and a **theme** (Light, Dark or Auto). The page carries both drawings (the light and dark twin) and a Light / Dark / Auto toggle, so the page and the diagram always switch together without a redraw. The rules are "Putting a diagram on a page" in [STANDARD.md](STANDARD.md); the layouts and the page's words are in [pages/README.md](pages/README.md).
+`page.js` puts one model on a page: a **layout** picked by the reader's job, a **look**, and a **theme** (Light, Dark or Auto). The page carries both drawings (the light and dark twin) and a Light / Dark / Auto toggle, so the page and the diagram always switch together without a redraw. Beside the toggle a Download menu saves the diagram as PNG or SVG, light or dark; publish the page as an artifact with `capabilities: {downloads: true}` so it can save inside claude.ai (see [pages/README.md](pages/README.md)). The rules are "Putting a diagram on a page" in [STANDARD.md](STANDARD.md); the layouts and the page's words are in [pages/README.md](pages/README.md).
 
 ```
 node page.js MODEL.json --layout E --look clear --theme auto [--content PAGE.json] [--out OUT.html]

@@ -1,0 +1,14 @@
+/* DG download menu (pages/_download.js): sits beside the theme toggle, in the same look */
+.dg-tools{display:inline-flex; gap:8px; align-items:center; flex-wrap:wrap; justify-content:flex-end}
+.dg-dl{position:relative; font:600 13px/1 var(--body, system-ui, sans-serif)}
+.dg-dl summary{list-style:none; cursor:pointer; border:1px solid var(--rule, #d8dce2); border-radius:6px; padding:7px 10px; color:var(--ink, #1b2129); background:transparent}
+.dg-dl summary::-webkit-details-marker{display:none}
+.dg-dl summary::before{content:"\2193\00a0"}
+.dg-dl summary:focus-visible{outline:3px solid var(--accent, #3446c4); outline-offset:1px}
+.dg-dl[open] summary{box-shadow:inset 0 -3px 0 var(--accent, #3446c4)}
+.dg-dl-menu{position:absolute; right:0; top:calc(100% + 6px); z-index:50; min-width:150px; max-width:calc(100vw - 32px); display:grid; padding:4px; border:1px solid var(--rule, #d8dce2); border-radius:8px; background:var(--bg, #fff); box-shadow:0 6px 24px rgba(0,0,0,.18)}
+.dg-dl-menu button{all:unset; cursor:pointer; padding:8px 10px; border-radius:5px; color:var(--ink, #1b2129); white-space:nowrap}
+.dg-dl-menu button:hover{background:color-mix(in srgb, var(--accent, #3446c4) 12%, transparent)}
+.dg-dl-menu button:focus-visible{outline:3px solid var(--accent, #3446c4); outline-offset:-3px}
+.dg-dl-say{margin:0; padding:0 10px; font-weight:400; font-size:12px; line-height:1.4; color:var(--muted, #586372); max-width:220px; white-space:normal}
+.dg-dl-say:not(:empty){padding:6px 10px 4px}
