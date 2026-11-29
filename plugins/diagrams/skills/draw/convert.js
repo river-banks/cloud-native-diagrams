@@ -180,7 +180,8 @@ if (require.main === module) {
   const write = (out, txt) => { if (out) { fs.mkdirSync(path.dirname(path.resolve(out)), { recursive: true }); fs.writeFileSync(out, txt); console.log(out); } else process.stdout.write(txt); };
   (async () => {
     if (fmt === 'badges') return write(a1, JSON.stringify(badgeScene(BD.badges, GLYPHS, BD.groups, [a2, ...rest].filter(Boolean).map(w => w.toLowerCase()))));
-    const M = await layout(load(a1));
+    // Boxes with no "b" get their badge from the label, as in every other export (build.py resolve, auto badges).
+    const M = await layout(JSON.parse(require('child_process').execFileSync('python3', [path.join(HERE, 'build.py'), 'resolve', path.resolve(a1)], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'inherit'] })));
     if (fmt === 'mermaid') return write(a2, toMermaid(M, { icons }));
     if (fmt === 'sequence') return write(a2, toSequence(M));
     if (fmt === 'drawio') {

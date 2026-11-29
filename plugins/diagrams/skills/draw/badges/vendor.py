@@ -9,7 +9,7 @@ Run it only to add to or refresh the lists below; its output is committed, so a 
 
   own/k8s/    Kubernetes community icon set, kubernetes/community icons/svg at K8S_REF
               (Apache-2.0 or CC-BY-4.0, at our choice; we use CC-BY-4.0 with credit in own/k8s/NOTICE.md)
-  own/cncf/   CNCF project icons, cncf/artwork at CNCF_REF
+  own/cncf/   CNCF project icons, cncf/artwork at CNCF_REF (CNCF2: at CNCF_REF2)
               (provided under the Linux Foundation trademark usage guidelines; see own/cncf/NOTICE.md)
   own/lf/     Linux Foundation projects outside CNCF, each from its own repo at the ref in LF
               (project trademarks under the same guidelines; see own/lf/NOTICE.md)
@@ -96,6 +96,12 @@ CNCF_FILE = {'kserve': 'k-serve-icon-{v}.svg', 'jobset': 'JobSet-icon-{v}.svg', 
              'notary': 'notary-project-icon-{v}.svg',
              'open-policy-agent': 'opa-icon-{v}.svg', 'opencost': 'Opencost_Icon_Color.svg',
              'external-secrets': 'eso-icon-{v}.svg'}
+# Projects added later, fetched at the newer CNCF_REF2 so the icons above stay byte-for-byte as they were.
+CNCF_REF2 = '9f45c2937e24a9f74cd8c609a45d492844fc5f10'
+CNCF2 = {n: n for n in (
+    'cozystack dex hami kagent kaito kuberay metallb llm-d headlamp k8sgpt opentofu kgateway kai-scheduler').split()}
+CNCF2['kubeflow-notebooks'] = 'kubeflow-notebooks'
+CNCF_FILE.update({'kaito': 'kaito-icon.svg', 'kubeflow-notebooks': 'icon-{v}.svg'})
 
 # badge file name -> (GitHub repo, pinned commit, path): Linux Foundation projects whose art is not in cncf/artwork
 LF = {'agentgateway': ('agentgateway/agentgateway', 'ae6db4414b0fbc2e23a27b10ebd384fe28a7e2ee', 'ui/public/favicon.svg')}
@@ -109,6 +115,9 @@ PROJ = {
     'kube-ovn': ('cncf/artwork', 'bffd512a8b625f15cf5f8e0427469380b5768e90',
                  'projects/kube-ovn/stacked/color/kube-ovn-stacked-color.svg', '30 58 100 83'),
     'linstor': ('LINBIT/linstor-gui', 'c8e42c262baeeababbd5f7a4638ae2037399dd75', 'public/favicon.svg', None),
+    'apptainer': ('apptainer/apptainer', '264417fc7e6ed2e2392de72c7f8ad7bf11c5fb1c', 'docs/logos/apptainer_v3.svg', None),
+    'llamaindex': ('run-llama/llama_index', '40d4f79eb9d8f68430692d0cc156483ca2d7f4f6',
+                   'docs/src/content/docs/framework/_static/assets/LlamaSquareBlack.svg', None),
 }
 
 # our glyph name -> Lucide icon name. HAND names are our own drawings and are never replaced.
@@ -126,7 +135,17 @@ GLYPHS = {
     'battery': 'battery-charging', 'fan': 'fan', 'gauge': 'gauge', 'activity': 'activity', 'bell': 'bell',
     'siren': 'siren', 'scale': 'scaling', 'workflow': 'workflow', 'fork': 'git-fork', 'sync': 'refresh-ccw-dot',
     'users': 'users', 'swap': 'arrow-left-right',
+    # people and roles that are one Lucide icon already
+    'admin': 'user-cog', 'end-user': 'circle-user', 'team': 'users-round', 'organisation': 'building-complex',
+    # concepts: hosted apps or an app catalogue, a notebook server, a model or LLM, a GPU, a tenant, a chat front end
+    'apps': 'layout-grid', 'notebook': 'notebook-pen', 'model': 'brain-circuit', 'gpu': 'gpu', 'tenant': 'house',
+    'chat': 'message-square-text',
 }
+# role glyphs drawn as a person with what they work with: Lucide "user", shrunk to the lower left,
+# and the named Lucide icon at half size in the upper right (same line weight, as both are strokes)
+ROLES = {'student': 'graduation-cap', 'researcher': 'flask-conical', 'lecturer': 'presentation',
+         'developer': 'code-xml', 'operator': 'wrench', 'data-scientist': 'chart-scatter', 'guest': 'id-card-lanyard'}
+PERSON, BADGE = (0.8, -3, 4.2), (0.5, 11.5, 0.5)   # scale, dx, dy in Lucide's 24-unit box
 
 SVG_NS = 'http://www.w3.org/2000/svg'
 XLINK = '{http://www.w3.org/1999/xlink}href'
@@ -255,15 +274,15 @@ def vendor_k8s():
 
 
 def vendor_cncf():
-    for n, p in CNCF.items():
+    for n, p, ref in [(n, p, CNCF_REF) for n, p in CNCF.items()] + [(n, p, CNCF_REF2) for n, p in CNCF2.items()]:
         leaf = CNCF_FILE.get(n, p.split('/')[-1] + '-icon-{v}.svg')
         for v in ('color', 'print', 'black'):
-            url = f'https://raw.githubusercontent.com/cncf/artwork/{CNCF_REF}/projects/{p}/icon/{v}/{leaf.format(v=v)}'
+            url = f'https://raw.githubusercontent.com/cncf/artwork/{ref}/projects/{p}/icon/{v}/{leaf.format(v=v)}'
             try: write('cncf', n, clean(fetch(url), f'cncf-{n}', url)); break
             except ValueError: continue
             except urllib.error.HTTPError as e: sys.exit(f'{url}: {e}')
         else: sys.exit(f'cncf {n}: no vector icon art')
-    print(f'own/cncf: {len(CNCF)} icons')
+    print(f'own/cncf: {len(CNCF) + len(CNCF2)} icons')
 
 
 def vendor_lf():
@@ -314,6 +333,33 @@ def to_path(tag, a):
     sys.exit(f'lucide: unsupported element {tag}')
 
 
+def moved(d, s, dx, dy):
+    """Path data scaled by s and moved by (dx, dy); relative steps only scale, arc flags and turns stay."""
+    tok = re.compile(r'\s*,?\s*(?:([MmZzLlHhVvCcSsQqTtAa])|(-?(?:\d+\.?\d*|\.\d+)(?:[eE][-+]?\d+)?))')
+    out, cmd, n, i = [], '', 0, 0
+    g = lambda v: f'{v:.3f}'.rstrip('0').rstrip('.').replace('-0', '-0') if v else '0'
+    while i < len(d):
+        m = tok.match(d, i)
+        if not m:
+            if d[i:].strip(' ,\n\t'): sys.exit(f'cannot read path data at "{d[i:i + 20]}"')
+            break
+        if m.group(1): cmd, n = m.group(1), 0; out.append(cmd); i = m.end(); continue
+        if cmd in 'Aa' and n % 7 in (3, 4):
+            j = m.start(2); out.append(' ' + d[j]); i = j + 1; n += 1; continue
+        v, i = float(m.group(2)), m.end()
+        up = cmd.upper()
+        if up == 'A': k = n % 7; axis = 'x' if k == 5 else 'y' if k == 6 else ('r' if k < 2 else None)
+        elif up == 'H': axis = 'x'
+        elif up == 'V': axis = 'y'
+        else: axis = 'xy'[n % 2]
+        if axis == 'r' or (axis and cmd.islower()): v *= s
+        elif axis == 'x': v = v * s + dx
+        elif axis == 'y': v = v * s + dy
+        if cmd == 'm' and n >= 2: pass   # implicit lineto after a relative move: relative, scale only (done above)
+        out.append(' ' + g(v)); n += 1
+    return re.sub(r'([A-Za-z]) ', r'\1', ''.join(out)).strip()
+
+
 def vendor_glyphs():
     d = os.path.join(CACHE, f'lucide-static-{LUCIDE}')
     if not os.path.isdir(os.path.join(d, 'package')):
@@ -327,6 +373,10 @@ def vendor_glyphs():
     for ours, theirs in GLYPHS.items():
         if ours in HAND: sys.exit(f'{ours}: name taken by one of our own glyphs')
         glyphs[ours] = ''.join(to_path(t, a) for t, a in nodes[theirs]); added += 1
+    icon = lambda name: ''.join(to_path(t, a) for t, a in nodes[name])
+    for ours, theirs in ROLES.items():
+        if ours in HAND or ours in GLYPHS: sys.exit(f'{ours}: role glyph name already taken')
+        glyphs[ours] = moved(icon('user'), *PERSON) + moved(icon(theirs), *BADGE); added += 1
     out = '{\n' + ',\n'.join(f' {json.dumps(k)}: {json.dumps(v)}' for k, v in glyphs.items()) + '\n}\n'
     open(gpath, 'w').write(out)
     print(f'glyphs.json: {added} glyphs from Lucide {LUCIDE}, {len(glyphs)} in all')

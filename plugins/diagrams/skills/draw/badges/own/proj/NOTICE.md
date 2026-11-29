@@ -18,6 +18,13 @@ cncf/artwork's Kube-OVN icon).
 - `linstor.svg`: https://github.com/LINBIT/linstor-gui, `public/favicon.svg`,
   commit c8e42c262baeeababbd5f7a4638ae2037399dd75 (GPL-3.0 repository). LINSTOR and LINBIT are
   trademarks of LINBIT.
+- `apptainer.svg`: https://github.com/apptainer/apptainer, `docs/logos/apptainer_v3.svg`,
+  commit 264417fc7e6ed2e2392de72c7f8ad7bf11c5fb1c (BSD-3-Clause repository). Apptainer is a Linux Foundation
+  project; its logo is used under the Linux Foundation trademark usage guidelines
+  (https://www.linuxfoundation.org/trademark-usage/).
+- `llamaindex.svg`: https://github.com/run-llama/llama_index,
+  `docs/src/content/docs/framework/_static/assets/LlamaSquareBlack.svg`, commit
+  40d4f79eb9d8f68430692d0cc156483ca2d7f4f6 (MIT repository). LlamaIndex is a trademark of LlamaIndex, Inc.
 
 Use a logo only to name the project in a diagram; do not redraw or recolour it or use it in a way that suggests
 endorsement. `badges/vendor.py` only removes metadata, inlines CSS, prefixes ids and crops.

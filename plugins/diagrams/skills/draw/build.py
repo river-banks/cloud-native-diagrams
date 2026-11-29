@@ -14,7 +14,10 @@
                             layout, look and the mixes as pictures, in light and dark (needs Playwright)
   python3 build.py styles   list the styles: id, name, what each is good for, and its thumbnail
   python3 build.py find WORD [WORD...]
-                            list badges and glyphs whose id or name matches, for writing models
+                            list badges and glyphs whose id, name or alias matches, for writing models, and the
+                            badge a box with those words as its label gets on its own
+  python3 build.py resolve MODEL.json|-
+                            print the model with "b" filled in from each label where it has none (auto badges)
   python3 build.py skill [OUT.zip]
                             package this folder as one uploadable skill named diagrams (SKILL.md is the source)
                             for claude.ai, the Claude desktop app and Cowork; default dist/diagrams-skill.zip
@@ -100,15 +103,17 @@ def build_badges():
             meta = si_meta.get(ref, {})
             out[i] = {'n': e.get('name') or meta.get('title', i), 'k': 'si', 'g': e['group'],
                       'd': re.search(r' d="([^"]+)"', open(f).read()).group(1), 'hex': e.get('hex') or '#' + meta.get('hex', '333333')}
+            if e.get('aka'): out[i]['a'] = e['aka']
         elif kind in ('aws', 'own'):
             f = os.path.join(aws_dir, ref + '.svg') if kind == 'aws' else path('badges', 'own', ref)
             if not os.path.exists(f): sys.exit(f'catalogue.json: "{i}": file not found: {f}')
             vb, inner = nested_svg(open(f, encoding='utf-8').read(), f)
             hexc = e.get('hex') or (re.search(r'fill="(#[0-9a-fA-F]{6})"', inner) or [None, '#333333'])[1]
             out[i] = {'n': e.get('name', i), 'k': kind, 'g': e['group'], 'vb': vb, 'svg': inner, 'hex': hexc}
+            if e.get('aka'): out[i]['a'] = e['aka']
         else:
             sys.exit(f'catalogue.json: "{i}": "from" must start with si:, aws: or own:')
-    data = {'groups': cat['groups'], 'badges': out}
+    data = {'groups': cat['groups'], 'badges': out, 'glyphAka': cat.get('glyph_aka', {})}
     json.dump(data, open(path('badges', 'badges.json'), 'w'), separators=(',', ':'))
     print(f'badges/badges.json: {len(out)} badges')
     mermaid_icons(cat)
@@ -136,6 +141,117 @@ def mermaid_icons(cat):
     open(path('badges', 'mermaid-logos.json'), 'w').write(json.dumps(out, indent=0, sort_keys=True) + '\n')
     print(f'badges/mermaid-logos.json: {len(out)} of {len(cat["badges"])} badges have an Iconify logos icon')
 
+
+
+# ---------------------------------------------------------------- auto badges
+# A box with no "b" (or "b": "auto") gets a badge from its label: a badge's id, name or "aka" (catalogue.json),
+# or a role or concept glyph's name or alias (glyph_aka). "b": "none" keeps a box bare. Combined labels
+# ("vLLM on KubeRay", "Argo CD + Renovate") take the first part that names something.
+SPLIT = re.compile(r'\s+(?:on|over|with|via|and|behind|for|in|into|from|to|plus)\s+|\s*[+&/,;|()\[\]:]\s*|\s+[-–—]\s+', re.I)
+STRICT_GROUPS = {'k8s', 'k8scp'}
+PLAIN_IDS = {'secrets', 'q'}       # ids that are everyday words; these badges match by their name only   # Pod, Service, Job...: plain words, so only a label that is just that word
+
+
+def norm(s): return re.sub(r'[^a-z0-9]+', ' ', str(s).lower()).strip()
+
+
+def badge_index(data, glyphs):
+    """phrase -> badge id, and phrase -> g:glyph. A phrase is a normalised name, also kept with its spaces removed."""
+    bi, gi, strict = {}, {}, set()
+    def put(ix, phrase, ref, is_strict=False):
+        for k in {norm(phrase), norm(phrase).replace(' ', '')}:
+            if not k: continue
+            ix.setdefault(k, ref)
+            if is_strict or (len(k) <= 2 and ' ' not in k): strict.add(k)
+    for i, b in data['badges'].items():
+        st = b['g'] in STRICT_GROUPS
+        if i not in PLAIN_IDS: put(bi, i.replace('-', ' '), i, st)
+        put(bi, b['n'], i, st)
+        if b['g'] == 'aws': put(bi, re.sub(r'^(Amazon|AWS) ', '', b['n']), i)
+        for a in b.get('a', []): put(bi, a, i)
+    for g in glyphs: put(gi, g.replace('-', ' '), 'g:' + g)
+    for g, names in data.get('glyphAka', {}).items():
+        for a in names: put(gi, a, 'g:' + g)
+    return bi, gi, strict
+
+
+def match_label(label, index):
+    """The badge or g:glyph a box label names, or None. Badges match anywhere in a part of the label, longest
+    name first; glyphs (roles, concepts, things) only as the last words of a part ("Research students", not "Dev cluster")."""
+    bi, gi, strict = index
+    bits = re.split(f'({SPLIT.pattern})', str(label or ''), flags=re.I)   # part, separator, part, ...
+    parts = [b for b in bits[::2]]
+    for p, part in enumerate(parts):
+        # A name with its own punctuation ("Pub/Sub", "CI/CD") wins over splitting at it: the longest run of parts
+        # from here, joined back with the separators between them, that is exactly a badge's name or alias.
+        for q in range(len(parts) - 1, p, -1):
+            whole = norm(''.join(bits[2 * p:2 * q + 1]))
+            if whole in bi or whole.replace(' ', '') in bi: return bi.get(whole) or bi[whole.replace(' ', '')]
+        w = norm(part).split()
+        for size in range(len(w), 0, -1):
+            spans = [(i, w[i:i + size]) for i in range(len(w) - size + 1)]
+            def keys(span):
+                out = [' '.join(span), ''.join(span)]
+                last = span[-1]
+                for cut in ('es', 's'):
+                    if len(last) > 3 and last.endswith(cut): out += [' '.join(span[:-1] + [last[:-len(cut)]]), ''.join(span[:-1]) + last[:-len(cut)]]
+                return out
+            for i, span in spans:
+                for k in keys(span):
+                    if k in bi and k not in strict: return bi[k]
+            for i, span in spans:
+                if i + size != len(w): continue
+                for k in keys(span):
+                    if k in gi and (k not in strict or size == len(w)): return gi[k]
+            if size == len(w):   # last, a plain word that is a whole part: "Pod", "Service", "Go"
+                for k in keys(w):
+                    if k in bi: return bi[k]
+    return None
+
+
+def resolve_badges(m, data=None, glyphs=None, keep_none=False):
+    """The model with "b" filled in for boxes that have none (or "auto"). "none" is dropped for drawing, or kept with
+    keep_none (build.py resolve), so a resolved model resolves the same way again. Changes m in place."""
+    data = data or load(path('badges', 'badges.json')); glyphs = glyphs if glyphs is not None else load(path('badges', 'glyphs.json'))
+    ix = badge_index(data, glyphs)
+    for n in m.get('nodes', []):
+        b = n.get('b')
+        if b == 'none':
+            if not keep_none: del n['b']
+            continue
+        if b and b != 'auto': continue
+        hit = match_label(n.get('t'), ix)
+        if hit: n['b'] = hit
+        elif 'b' in n: del n['b']
+    return m
+
+
+# label -> what it must resolve to; build.py check fails if the resolver drifts
+RESOLVE_CASES = [
+    ('vLLM on KubeRay', 'vllm'), ('Cozystack on Talos', 'cozystack'), ('Argo CD + Renovate', 'argo'),
+    ('Kueue + Volcano', 'kueue'), ('NVIDIA GPU Operator + HAMi', 'nvidia'), ('OpenBao + ESO', 'openbao'),
+    ('Kyverno + Trivy', 'kyverno'), ('Open WebUI', 'g:chat'), ('JupyterHub', 'jupyterhub'), ('Grafana', 'grafana'),
+    ('Students', 'g:student'), ('Researchers', 'g:researcher'), ('Lecturers', 'g:lecturer'), ('Admins', 'g:admin'),
+    ('Hosted apps', 'g:apps'), ('Notebook servers', 'g:notebook'), ('agentgateway + kagent', 'agentgateway'),
+    ('Ceph', 'ceph'), ('Traefik / Keycloak', 'traefikproxy'), ('Research students', 'g:student'),
+    ('Talos Linux', 'talos'), ('Grafana Loki', 'grafana'), ('Pod', 'k8s-pod'), ('Service mesh', None),
+    ('Pub/Sub', 'gcp-pubsub'), ('Pub/Sub + Cloud Run', 'gcp-pubsub'), ('Cloud Run + Pub/Sub', 'gcp-run'),
+    ('Dev cluster', None), ('Users', 'g:users'), ('End users', 'g:end-user'), ('Secrets store', None), ('Amazon SQS', 'sqs'), ('Lambda', 'lambda'), ('Job queue', None), ('Platform admins', 'g:admin'), ('GPU nodes', 'g:gpu'),
+]
+
+
+def check_resolver(data, glyphs):
+    errs, ix = [], badge_index(data, glyphs)
+    m = {'nodes': [{'id': 'a', 't': 'Grafana', 'b': 'none'}, {'id': 'b', 't': 'Grafana'}]}
+    once = resolve_badges(json.loads(json.dumps(m)), data, glyphs, keep_none=True)
+    twice = resolve_badges(json.loads(json.dumps(once)), data, glyphs)
+    if [n.get('b') for n in twice['nodes']] != [None, 'grafana']: errs.append('auto badges: "b": "none" does not survive build.py resolve')
+    for label, want in RESOLVE_CASES:
+        got = match_label(label, ix)
+        if got != want: errs.append(f'auto badges: "{label}" gives {got!r}, expected {want!r} (match_label in build.py)')
+    for g in data.get('glyphAka', {}):
+        if g not in glyphs: errs.append(f'catalogue.json: glyph_aka names unknown glyph "{g}"')
+    return errs
 
 # ---------------------------------------------------------------- checks
 def lint_model(m, lib, glyphs, w):
@@ -245,8 +361,10 @@ def check():
     lib = load(path('badges', 'badges.json'))['badges']
     cat = load(path('badges', 'catalogue.json'))
     glyphs = load(path('badges', 'glyphs.json'))
-    if set(lib) != {e['id'] for e in cat['badges']}:
+    if set(lib) != {e['id'] for e in cat['badges']} or load(path('badges', 'badges.json')).get('glyphAka') != cat.get('glyph_aka', {}) \
+            or any(lib[e['id']].get('a') != e.get('aka') for e in cat['badges'] if e['id'] in lib):
         errs.append('badges.json is out of date with catalogue.json: run python3 build.py badges')
+    errs += check_resolver(load(path('badges', 'badges.json')), glyphs)
     S = styles(); ids = [s.get('id') for s in S]
     if len(set(ids)) != len(ids): errs.append(f'styles: duplicate id in {ids}')
     for s in S:
@@ -270,6 +388,7 @@ def check():
     errs += [f'styles/{i}.json: add a <li data-style="{i}"> row to the diagrams part of playbook/cloud-native-diagrams.html' for i in ids if f'data-style="{i}"' not in pb]
     warns = []
     for m in examples():
+        resolve_badges(m, glyphs=glyphs)
         errs += lint_model(m, lib, glyphs, f'examples/{m.get("id")}.json')
         if not errs: warns += model_warnings(lay_out(m, f'examples/{m.get("id")}.json'), f'examples/{m.get("id")}.json')
     skill_md()  # SKILL.md, the one source of the skill, must have the frontmatter the plugin and the zip need
@@ -299,7 +418,7 @@ def assemble(models, preview=False):
 
 def build_page():
     check()
-    page = assemble([lay_out(m, f'examples/{m["id"]}.json') for m in examples()])
+    page = assemble([lay_out(resolve_badges(m), f'examples/{m["id"]}.json') for m in examples()])
     open(path('picker.html'), 'w', encoding='utf-8').write(page)
     print(f'picker.html: {len(page) // 1024} KB')
 
@@ -311,6 +430,7 @@ def preview():
     out = args[1] if len(args) > 1 else os.path.splitext(src)[0] + '.preview.html'
     try: m = load(src)
     except (OSError, ValueError) as e: sys.exit(f'{src}: {e}')
+    resolve_badges(m)
     errs = lint_model(m, load(path('badges', 'badges.json'))['badges'], load(path('badges', 'glyphs.json')), src)
     if errs: sys.exit('\n'.join(errs))
     m = lay_out(m, src)
@@ -338,12 +458,28 @@ def find():
     words = [w.lower() for w in sys.argv[2:]]
     lib = load(path('badges', 'badges.json'))
     glyphs = load(path('badges', 'glyphs.json'))
-    rows = [(i, b['n'], lib['groups'][b['g']]) for i, b in lib['badges'].items()] + [(f'g:{g}', g, 'glyph (unbranded line icon)') for g in glyphs]
-    hit = [r for r in rows if not words or any(w in r[0].lower() or w in r[1].lower() for w in words)]
-    for i, n, g in hit: print(f'{i:<22} {n:<34} {g}')
+    aka = lib.get('glyphAka', {})
+    rows = [(i, b['n'], lib['groups'][b['g']], b.get('a', [])) for i, b in lib['badges'].items()] + \
+           [(f'g:{g}', g, 'glyph (unbranded line icon)', aka.get(g, [])) for g in glyphs]
+    has = lambda r, w: w in r[0].lower() or w in r[1].lower() or any(w in a.lower() for a in r[3])
+    hit = [r for r in rows if not words or any(has(r, w) for w in words)]
+    for i, n, g, a in hit: print(f'{i:<22} {n:<34} {g}' + (f'  (also: {", ".join(a)})' if a and words else ''))
     if words:
-        miss = [w for w in words if not any(w in r[0].lower() or w in r[1].lower() for r in rows)]
-        if miss: print(f'\nno badge for: {", ".join(miss)}. Use the closest glyph, or add a line to badges/catalogue.json in the cloud-native-diagrams repo.')
+        ix = badge_index(lib, glyphs)
+        auto = match_label(' '.join(sys.argv[2:]), ix)
+        if auto: print(f'\nauto: a box labelled "{" ".join(sys.argv[2:])}" with no "b" gets {auto}')
+        miss = [w for w in words if not any(has(r, w) for r in rows)]
+        if miss: print(f'\nno badge for: {", ".join(miss)}. For a person use a role glyph (g:student, g:researcher, g:lecturer, '
+                       f'g:admin, g:developer, g:operator, g:data-scientist, g:end-user, g:guest, g:team, g:organisation); '
+                       f'for a thing the closest glyph; or add a line to badges/catalogue.json in the cloud-native-diagrams repo.')
+
+
+def resolve_cmd():
+    if len(sys.argv) < 3: sys.exit('usage: python3 build.py resolve MODEL.json|-')
+    src = sys.argv[2]
+    try: m = json.load(sys.stdin) if src == '-' else load(src)
+    except (OSError, ValueError) as e: sys.exit(f'{src}: {e}')
+    json.dump(resolve_badges(m, keep_none=True), sys.stdout, ensure_ascii=False)
 
 
 SKILL_SKIP = {'.cache', 'dist', 'node_modules', '__pycache__'}
@@ -477,4 +613,4 @@ def build_plugin():
 
 if __name__ == '__main__':
     cmd = sys.argv[1] if len(sys.argv) > 1 else 'page'
-    {'badges': build_badges, 'check': check, 'page': build_page, 'preview': preview, 'find': find, 'styles': list_styles, 'gallery': build_gallery, 'skill': build_skill, 'plugin': build_plugin}.get(cmd, lambda: sys.exit(__doc__))()
+    {'badges': build_badges, 'check': check, 'page': build_page, 'preview': preview, 'find': find, 'resolve': resolve_cmd, 'styles': list_styles, 'gallery': build_gallery, 'skill': build_skill, 'plugin': build_plugin}.get(cmd, lambda: sys.exit(__doc__))()

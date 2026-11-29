@@ -65,7 +65,7 @@ diagrams/
   model.js                reads a model (line ends, zone of a box, the text description); shared by the renderer and exporters
   page.html               the picker template
   picker.html             built page, committed
-  build.py                build and lint; also styles, find and preview for the plugin
+  build.py                build and lint; also styles, find, resolve (auto badges) and preview for the plugin
   check.js                renders every style x every example and fails on problems; --thumbs rewrites thumbs/
   export.js               saves one model in one style as SVG and PNG, or as Mermaid or draw.io (--no-header for a page)
   gallery.js              draws gallery.html and thumbs/gallery*.png: kinds, layouts, looks and mixes, light and dark
@@ -124,16 +124,21 @@ Run both before you commit.
    - A product on [Simple Icons](https://simpleicons.org): `{"id": "kafka", "from": "si:apachekafka", "group": "data"}`. The slug is the file name on simpleicons.org. The name and brand colour come from Simple Icons; add `"name"` or `"hex"` to override.
    - An AWS service: `{"id": "glue", "name": "AWS Glue", "from": "aws:AWSGlue", "group": "aws"}`. The file name is from the `aws-icons` package, `icons/architecture-service/` (official AWS Architecture Icons).
    - Our own art: save the SVG (with a `viewBox`, no scripts) as `badges/own/acme.svg`, then `{"id": "acme", "name": "Acme", "from": "own:acme.svg", "group": "work", "hex": "#c4420a"}`. `hex` is used for the disc treatment.
+   - Add `"aka": ["Other name", ...]` for the other names a box label may use (`"aka": ["Argo CD", "ArgoCD"]` on `argo`). `build.py find` searches them and auto badges match them.
 2. `python3 build.py badges`, then `python3 build.py`.
-3. Use it in a model as `"b": "kafka"`.
+3. Use it in a model as `"b": "kafka"`, or leave `b` out and let the label pick it (below).
 
-Groups are listed at the top of the catalogue; add a new one there if none fits. They cover AWS, Kubernetes objects and control plane, CNCF projects, security and policy, Kubernetes distributions, virtualisation and private cloud, servers and storage, networking and firewalls, operating systems, automation, observability, data, AI and identity, work tools and other clouds.
+### Auto badges
+
+A node with no `b` (or `"b": "auto"`) gets a badge from its label, in `build.py` (`resolve_badges`), before every preview, export, page and the picker; `"b": "none"` keeps a box bare. A badge name or alias that has its own punctuation ("Pub/Sub") is matched whole first. Otherwise the label is split into parts at " on ", " + ", " / ", " and ", commas and brackets, and the first part that names something wins: "vLLM on KubeRay" gets `vllm`, "Cozystack on Talos" `cozystack`, "Argo CD + Renovate" `argo`. Inside a part, a badge id, name or `aka` matches anywhere (longest first); a glyph name or one of its `glyph_aka` words (catalogue.json) matches only as the last words, so "Research students" gets `g:student` but "Dev cluster" gets nothing. Kubernetes object names (Pod, Service, Job) and one- or two-letter ids match only a part that is just that word. `RESOLVE_CASES` in `build.py` is the test table `build.py check` runs; add a row when you change the rules. `python3 build.py resolve MODEL.json` prints a model with its auto badges filled in, keeping `"b": "none"` so the output resolves the same way again.
+
+Groups are listed at the top of the catalogue; add a new one there if none fits. They cover AWS, Kubernetes objects and control plane, CNCF projects, security and policy, Kubernetes distributions, virtualisation and private cloud, servers and storage, networking and firewalls, operating systems, automation, observability, data, AI and identity, AI and ML serving, notebooks and tools, work tools and other clouds.
 
 Kubernetes objects use the community icon set: `k8s-pod`, `k8s-deploy`, `k8s-svc`, `k8s-ing`, `k8s-sts`, `k8s-pvc` and so on, named after the `kubectl` short names; the control plane is `k8s-api`, `k8s-sched`, `k8s-c-m`, `k8s-kubelet`, `k8s-k-proxy`, `k8s-node`. Search the picker's badge library for the rest.
 
 ### Third-party art (Kubernetes, CNCF, other projects, Lucide)
 
-Logos with no Simple Icons entry are vendored by `badges/vendor.py`, which fetches them from pinned commits, strips editor metadata, inlines CSS and prefixes ids so badges cannot clash on one page, then writes them into `badges/own/k8s/`, `badges/own/cncf/`, `badges/own/lf/`, `badges/own/proj/` and `badges/glyphs.json`. The output is committed, so a normal build needs no extra network. To add one, add its name to `K8S`, `CNCF`, `LF` (repo, commit and path, for a Linux Foundation project outside cncf/artwork), `PROJ` (repo, commit, path and an optional `viewBox` that crops a logo to its mark, for any other project) or `GLYPHS` in the script, run `python3 badges/vendor.py`, then add the catalogue line as for your own art (`"from": "own:cncf/keda.svg"`). The script refuses raster art.
+Logos with no Simple Icons entry are vendored by `badges/vendor.py`, which fetches them from pinned commits, strips editor metadata, inlines CSS and prefixes ids so badges cannot clash on one page, then writes them into `badges/own/k8s/`, `badges/own/cncf/`, `badges/own/lf/`, `badges/own/proj/` and `badges/glyphs.json`. The output is committed, so a normal build needs no extra network. To add one, add its name to `K8S`, `CNCF`, `LF` (repo, commit and path, for a Linux Foundation project outside cncf/artwork), `PROJ` (repo, commit, path and an optional `viewBox` that crops a logo to its mark, for any other project) `GLYPHS` or `ROLES` in the script (`CNCF2` for CNCF projects added since the first pin, fetched at the newer `CNCF_REF2` so older icons stay as they were), run `python3 badges/vendor.py`, then add the catalogue line as for your own art (`"from": "own:cncf/keda.svg"`). The script refuses raster art.
 Package versions are pinned in `build.py` (`aws-icons` 3.3.0, `simple-icons` 16.36.0). To upgrade, change the pin and rebuild; check the diff for removed logos.
 
 Simple Icons does not carry AWS, Azure or Slack logos (their owners asked for removal). AWS comes from the AWS icon kit, which AWS allows in architecture diagrams.
@@ -142,7 +147,9 @@ Google Cloud products come from Google's own icon zip (`python3 badges/vendor.py
 
 ## Add a glyph
 
-Glyphs are line icons for things with no brand (an agent, a policy, a report). Add a path on a 24 x 24 grid, drawn as a stroke, to `badges/glyphs.json`, and use it as `"b": "g:name"`.
+Glyphs are line icons for things with no brand (an agent, a policy, a report). Add a path on a 24 x 24 grid, drawn as a stroke, to `badges/glyphs.json`, and use it as `"b": "g:name"`. Words a label may use for it go in `glyph_aka` in `badges/catalogue.json`.
+
+People have role glyphs: a person with what they work with (`g:student` a mortarboard, `g:researcher` a flask, `g:lecturer` a board, `g:developer` code, `g:operator` a wrench, `g:data-scientist` a scatter chart, `g:guest` a lanyard), built by `badges/vendor.py` (`ROLES`) from two Lucide icons, plus `g:admin`, `g:end-user`, `g:team` and `g:organisation`. Concepts: `g:apps`, `g:notebook`, `g:model`, `g:gpu`, `g:tenant`, `g:chat`.
 
 ## Add a style
 

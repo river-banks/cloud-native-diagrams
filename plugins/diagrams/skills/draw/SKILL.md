@@ -62,7 +62,13 @@ Get the parts, the products (Lambda, Grafana, Kafka...), the flow between them, 
 python3 SKILL/build.py find lambda grafana kafka
 ```
 
-Use the printed id as the node's `b`. Every named product gets its real logo badge; an unbranded thing (a person, a policy, a report, an agent) gets a glyph, `g:person`. If a product has no badge, use the closest glyph and tell the user it can be added to `diagrams/badges/catalogue.json` in the cloud-native-diagrams repo.
+`find` searches ids, names and aliases ("Argo CD" finds `argo`, "OKD" finds `redhatopenshift`). Use the printed id as the node's `b`. Every named product gets its real logo badge. A grey generic square for a real product is a gap, so look harder before giving up:
+
+- **Combined labels:** for a box such as "vLLM on KubeRay", "Cozystack on Talos" or "Argo CD + Renovate", run `find` for each product in it, and badge the box with the first (the one the box is about). Keep the label as it is.
+- **People:** use the role glyphs, never plain `g:person` when the role is known: `g:student`, `g:researcher`, `g:lecturer`, `g:admin`, `g:developer`, `g:operator` (SRE, on-call), `g:data-scientist`, `g:end-user`, `g:guest`, `g:team`, `g:organisation`.
+- **Unbranded concepts:** `g:apps` (hosted apps, an app catalogue), `g:notebook` (notebook servers), `g:model` (a model or LLM), `g:gpu`, `g:tenant`, `g:chat` (a chat front end), and the other glyphs `find` lists (a policy, a report, an agent).
+
+**Auto badges:** a node with no `b` (or `"b": "auto"`) gets one from its label when the label names a badge or a role or concept: the first product in a combined label, and role words ("Students", "Platform admins") give the role glyph. `python3 SKILL/build.py find <label words>` prints what a label gets on its own. Write `b` yourself whenever you know it, and `"b": "none"` keeps a box bare. If a product still has no badge, use the closest glyph and tell the user it can be added to `diagrams/badges/catalogue.json` in the cloud-native-diagrams repo.
 
 ### 3. Write the model
 
