@@ -7,17 +7,12 @@
 //   layout A not showing the whole drawing at load (no scroll, also with step 1 in the reading band); faded text
 //   (a box or label not lit) under 4.5:1 on what is under it, in either theme;
 //   more than two font families loaded, or IBM Plex Sans missing on a Clear page; an accent colour with a hue in
-//   150-260 or 15-40 (design-with-mobbin), in either theme; sideways page scroll at phone width (390 px), also with
-//   the Download menu open;
-//   no Download menu beside the toggle, or a menu item that does not save its file: each of the four (PNG / SVG,
-//   light / dark) must give `<model id>[-dark].png|svg`, not empty, the PNG at 2x the drawing's size with the
-//   twin's ground under it, the SVG standalone with its fonts embedded; with a claude.ai `downloads` capability on
-//   the page (window.claude, stubbed) the file must go through downloads.save and not through a download link.
+//   150-260 or 15-40 (design-with-mobbin), in either theme; sideways page scroll at phone width (390 px).
 //   Layout E also fails on: an empty "What moves" cell (also on a copy of lab-access with most line labels taken
 //   off); a line label rendered under 12 px at a 1024 px window; a table wider than its box at 390 px.
 //   node check-pages.js [OUTDIR]      every layout x every offered look on incident-response, and the six layouts on
 //                                     lab-access and the wide kubernetes-platform drawing; with OUTDIR it keeps the pages
-const fs = require('fs'), os = require('os'), path = require('path'), zlib = require('zlib');
+const fs = require('fs'), os = require('os'), path = require('path');
 const { LAYOUTS, build, drawer, fonts } = require('./page.js');
 const LOOKS = ['clear', 'sketch', 'blueprint', 'iso', 'dark', 'infographic'];
 // incident-response (numbered steps) in every look, lab-access (named flows; not in the public copy) and the wide
@@ -36,17 +31,6 @@ const hue = css => {
   let h = mx === r ? ((g - b) / d) % 6 : mx === g ? (b - r) / d + 2 : (r - g) / d + 4;
   return (h * 60 + 360) % 360;
 };
-
-// A PNG's size and the colour of its first pixel (the first row's first pixel is stored raw under every filter).
-function pngInfo(buf) {
-  if (buf.length < 33 || buf.toString('latin1', 1, 4) !== 'PNG') return null;
-  const w = buf.readUInt32BE(16), h = buf.readUInt32BE(20), idat = [];
-  for (let o = 8; o + 8 <= buf.length;) { const len = buf.readUInt32BE(o), type = buf.toString('latin1', o + 4, o + 8); if (type === 'IDAT') idat.push(buf.subarray(o + 8, o + 8 + len)); o += 12 + len; }
-  let first = null;
-  try { const raw = zlib.inflateSync(Buffer.concat(idat)); first = buf[25] === 6 ? [raw[1], raw[2], raw[3], raw[4]] : [raw[1], raw[2], raw[3], 255]; } catch (e) {}
-  return { w, h, first };
-}
-const hex = c => { const m = String(c).trim().match(/^#([0-9a-f]{3}|[0-9a-f]{6})$/i); if (!m) return null; const x = m[1].length === 3 ? [...m[1]].map(d => d + d).join('') : m[1]; return [0, 2, 4].map(i => parseInt(x.slice(i, i + 2), 16)); };
 
 (async () => {
   const errs = [];
@@ -210,44 +194,6 @@ const hex = c => { const m = String(c).trim().match(/^#([0-9a-f]{3}|[0-9a-f]{6})
         await p.click('.dg-theme button[data-t="auto"]');
         const same = await p.evaluate(() => { const now = [...document.querySelectorAll('.dg > svg')]; return now.length === window.__twins.length && now.every((s, i) => s === window.__twins[i]); });
         if (!same) fail('the twins were replaced during theme changes (a theme change must not redraw)');
-        // The Download menu: beside the toggle, and every item saves its file through a download link here.
-        const menu = await p.evaluate(() => {
-          const tg = document.querySelector('.dg-theme'), dl = document.querySelector('.dg-dl');
-          return { dl: !!dl, beside: !!(tg && dl && tg.parentElement === dl.parentElement && tg.parentElement.classList.contains('dg-tools')),
-            items: [...document.querySelectorAll('.dg-dl-menu button')].map(b => b.textContent) };
-        });
-        if (!menu.dl || !menu.beside) fail(`no Download menu beside the Light / Dark / Auto toggle`);
-        else if (menu.items.join() !== 'PNG, light,PNG, dark,SVG, light,SVG, dark') fail(`Download menu items are [${menu.items}], not PNG and SVG in light and dark`);
-        else {
-          await p.click('.dg-dl summary');
-          for (const [i, kind, theme] of [[0, 'png', 'light'], [1, 'png', 'dark'], [2, 'svg', 'light'], [3, 'svg', 'dark']]) {
-            const want = `${tw.model.id}${theme === 'dark' ? '-dark' : ''}.${kind}`, T = tw[theme];
-            let got;
-            try { [got] = await Promise.all([p.waitForEvent('download', { timeout: 15000 }), p.click(`.dg-dl-menu button >> nth=${i}`)]); }
-            catch (e) { fail(`Download ${kind} ${theme}: no file (${(await p.textContent('.dg-dl-say')) || e.message.split('\n')[0]})`); continue; }
-            if (got.suggestedFilename() !== want) fail(`Download ${kind} ${theme}: saved as ${got.suggestedFilename()}, not ${want}`);
-            const buf = fs.readFileSync(await got.path());
-            if (!buf.length) { fail(`Download ${kind} ${theme}: empty file`); continue; }
-            if (kind === 'png') {
-              const info = pngInfo(buf), bg = hex(T.bg);
-              if (!info) fail(`Download png ${theme}: not a PNG`);
-              else {
-                if (info.w !== Math.round(T.w * 2) || info.h !== Math.round(T.h * 2)) fail(`Download png ${theme}: ${info.w}x${info.h}, not 2x the drawing (${T.w * 2}x${T.h * 2})`);
-                // The ground is filled under the drawing: the corner is opaque, and on a look that paints no backdrop
-                // of its own (Clear) it is the ground itself.
-                if (!info.first || info.first[3] !== 255) fail(`Download png ${theme}: corner is transparent (the ground was not filled)`);
-                else if (look === 'clear' && bg && info.first.slice(0, 3).some((v, j) => Math.abs(v - bg[j]) > 3)) fail(`Download png ${theme}: corner is rgb(${info.first.slice(0, 3)}), not the twin's ground ${T.bg}`);
-              }
-            } else {
-              const t = buf.toString('utf8');
-              if (!/^<\?xml[^>]*>\s*<svg\b[^>]*xmlns="http:\/\/www\.w3\.org\/2000\/svg"/.test(t)) fail(`Download svg ${theme}: not a standalone SVG`);
-              if (!new RegExp(`<svg\\b[^>]*\\swidth="${T.w}"`).test(t) || !new RegExp(`<svg\\b[^>]*\\sheight="${T.h}"`).test(t)) fail(`Download svg ${theme}: not sized ${T.w}x${T.h}`);
-              if (!/@font-face/.test(t)) fail(`Download svg ${theme}: fonts not embedded`);
-            }
-          }
-          await p.mouse.click(3, 890); await p.waitForTimeout(50);
-          if (await p.evaluate(() => document.querySelector('.dg-dl').open)) fail('the Download menu stays open after a click elsewhere');
-        }
         if (L.id === 'E') {
           const blank = await p.evaluate(() => [...document.querySelectorAll('#tbody td.what')].filter(td => !td.textContent.trim()).length);
           if (blank) fail(`${blank} empty "What moves" cells`);
@@ -281,31 +227,10 @@ const hex = c => { const m = String(c).trim().match(/^#([0-9a-f]{3}|[0-9a-f]{6})
           await p.setViewportSize({ width: 390, height: 800 }); await p.waitForTimeout(100);
           const ox = await p.evaluate(() => document.documentElement.scrollWidth - innerWidth);
           if (ox > 0) fail(`page scrolls sideways by ${ox} px at 390 px wide`);
-          if (menu.dl) {
-            await p.evaluate(() => { scrollTo(0, 0); document.querySelector('.dg-dl').open = true; }); await p.waitForTimeout(50);
-            const m = await p.evaluate(() => { const r = document.querySelector('.dg-dl-menu').getBoundingClientRect(); return { ox: document.documentElement.scrollWidth - innerWidth, l: r.left, r: r.right }; });
-            if (m.ox > 0) fail(`page scrolls sideways by ${m.ox} px at 390 px wide with the Download menu open`);
-            if (m.l < 0 || m.r > 390) fail(`the open Download menu runs off the screen at 390 px wide (${Math.round(m.l)} to ${Math.round(m.r)} px)`);
-          }
           const wide = L.id !== 'E' ? 0 : await p.evaluate(() => [...document.querySelectorAll('table')].filter(t => t.getBoundingClientRect().width > t.parentElement.clientWidth + 1 || t.parentElement.scrollWidth > t.parentElement.clientWidth + 1).length);
           if (wide) fail(`${wide} tables wider than their box at 390 px wide`);
         }
         await ctx.close(); n++;
-        // Inside claude.ai: with a `downloads` capability on the page, the file goes through downloads.save only.
-        if (look === 'clear') {
-          const c2 = await browser.newContext({ viewport: { width: 1440, height: 900 }, colorScheme: 'light' });
-          await c2.addInitScript(() => { window.__saved = []; window.claude = { use: async n => n === 'downloads' ? { save: async ({ filename, data }) => { window.__saved.push([filename, data.size, data.type]); } } : null }; });
-          const q = await c2.newPage(); let links = 0;
-          q.on('download', () => links++);
-          await q.goto('file://' + file); await q.click('.dg-dl summary');
-          for (let i = 0; i < 4; i++) await q.click(`.dg-dl-menu button >> nth=${i}`), await q.waitForFunction(k => window.__saved.length > k, i, { timeout: 15000 }).catch(() => {});
-          const saved = await q.evaluate(() => window.__saved), say = await q.textContent('.dg-dl-say');
-          const want = ['png', 'png', 'svg', 'svg'].map((k, i) => `${tw.model.id}${i % 2 ? '-dark' : ''}.${k}`);
-          if (saved.map(x => x[0]).join() !== want.join() || saved.some(x => !x[1])) fail(`with the downloads capability, saved [${saved.map(x => `${x[0]} ${x[1]} B`)}], not ${want.join(', ')}`);
-          if (links) fail(`with the downloads capability, ${links} files also went through a download link`);
-          if (say !== `Saved ${want[3]}`) fail(`with the downloads capability, the menu says "${say}", not "Saved ${want[3]}"`);
-          await c2.close();
-        }
       }
       // Layout E on a model whose lines mostly have no label: every "What moves" cell must still say something.
       if (id === 'lab-access') {
@@ -338,5 +263,5 @@ const hex = c => { const m = String(c).trim().match(/^#([0-9a-f]{3}|[0-9a-f]{6})
   }
   if (!keep) fs.rmSync(dir, { recursive: true, force: true });
   if (errs.length) { console.error(errs.join('\n')); process.exit(1); }
-  console.log(`ok: ${n} pages (${LAYOUTS.length} layouts x ${LOOKS.length} looks, plus the layouts on ${RUNS.slice(1).map(r => r[0]).join(' and ')}): twins swap with the theme without a redraw, every diagram at 85% or more of its drawn width at 1440 px, every Download menu item saves its file`);
+  console.log(`ok: ${n} pages (${LAYOUTS.length} layouts x ${LOOKS.length} looks, plus the layouts on ${RUNS.slice(1).map(r => r[0]).join(' and ')}): twins swap with the theme without a redraw, every diagram at 85% or more of its drawn width at 1440 px`);
 })().catch(e => { console.error(e); process.exit(1); });

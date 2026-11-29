@@ -5,9 +5,7 @@
 //                  A letter, a name or an id, any case. Default A.
 //       --look     a style name or id, any case (Clear, Sketch, Blueprint, Isometric, Dark, Infographic). Default Clear.
 //       --theme    light, dark, or auto (follows the reader's device). Default light, or dark for a look drawn on a dark
-//                  ground (Blueprint, Dark). Every page also has its own Light / Dark / Auto toggle, and beside it a
-//                  Download menu (PNG or SVG, light or dark; pages/_download.js). Publish the page as an artifact with
-//                  capabilities {downloads: true}, or the menu cannot save inside claude.ai.
+//                  ground (Blueprint, Dark). Every page also has its own Light / Dark / Auto toggle.
 //       --content  the page's words (see pages/README.md); anything left out is written from the model.
 //       --out      default: MODEL without .json, plus -page.html
 //   node page.js MODEL.json --sheet layouts [--look LOOK] [--out DIR]     six layouts on one sheet, lettered and named
@@ -201,15 +199,12 @@ function build(layout, tw, M, given, theme, faces) {
   let t = fs.readFileSync(path.join(dir, `${layout.id}-${layout.key}.html`), 'utf8');
   const P = content(M, tw, given);
   P.layout = layout.id; P.look = tw.light.style.name;
-  P.ground = { light: tw.light.bg, dark: tw.dark.bg };   // the Download menu fills a PNG with its twin's own ground
   const F = fonts(tw, layout);
   // @theme light {...} / @theme dark {...}: the template's tokens, written out for Auto and for the toggle.
-  const ground = P.ground;
+  const ground = { light: tw.light.bg, dark: tw.dark.bg };
   t = t.replace(/@theme light \{([^}]*)\}/, (m, v) => `:root{${v.trim()} --dg-ground:${ground.light}; ${F.vars} color-scheme:light}`)
     .replace(/@theme dark \{([^}]*)\}/, (m, v) => `@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){${v.trim()} --dg-ground:${ground.dark}; color-scheme:dark}}\n:root[data-theme="dark"]{${v.trim()} --dg-ground:${ground.dark}; color-scheme:dark}`);
-  // _dg.js wires the toggle as it loads; the Download menu (_download.js) is added after it, beside the toggle.
-  const read = f => fs.readFileSync(path.join(dir, f), 'utf8');
-  const css = read('_dg.css') + '\n' + read('_download.css'), js = [read('_toggle.js'), read('_dg.js'), read('_download.js'), 'dgDownloads();'].join('\n');
+  const css = fs.readFileSync(path.join(dir, '_dg.css'), 'utf8'), js = fs.readFileSync(path.join(dir, '_toggle.js'), 'utf8') + '\n' + fs.readFileSync(path.join(dir, '_dg.js'), 'utf8');
   const toggle = '<div class="dg-theme" role="group" aria-label="Theme"><button type="button" data-t="light">Light</button><button type="button" data-t="dark">Dark</button><button type="button" data-t="auto">Auto</button></div>';
   const json = o => JSON.stringify(o).replace(/</g, '\\u003c');
   const rep = {

@@ -409,8 +409,7 @@ def assemble(models, preview=False):
             f'const GLYPHS = {open(path("badges", "glyphs.json")).read()};\n'
             f'const BADGE_DATA = {open(path("badges", "badges.json")).read()};')
     page = open(path('page.html'), encoding='utf-8').read()
-    for k, v in (('/*FONTS*/', css), ('/*TOGGLE*/', open(path('pages', '_toggle.js'), encoding='utf-8').read()), ('/*DOWNLOAD*/', open(path('pages', '_download.js'), encoding='utf-8').read()),
-                 ('/*ROUGH*/', open(path('vendor', 'rough-4.6.6.js')).read()),
+    for k, v in (('/*FONTS*/', css), ('/*TOGGLE*/', open(path('pages', '_toggle.js'), encoding='utf-8').read()), ('/*ROUGH*/', open(path('vendor', 'rough-4.6.6.js')).read()),
                  ('/*DATA*/', data), ('/*RENDER*/', open(path('model.js')).read() + '\n' + open(path('render.js')).read())):
         assert k in page, k
         page = page.replace(k, v)
@@ -483,7 +482,8 @@ def resolve_cmd():
     json.dump(resolve_badges(m, keep_none=True), sys.stdout, ensure_ascii=False)
 
 
-SKILL_SKIP = {'.cache', 'dist', 'node_modules', '__pycache__'}
+SKILL_SKIP = {'.cache', 'dist', 'node_modules', '__pycache__', 'test'}   # test/: the property suite, not shipped
+SKILL_SKIP_FILES = {'package.json', 'package-lock.json'}   # the suite's pinned dev dependencies
 
 
 def skill_md(name='draw'):
@@ -535,7 +535,7 @@ def skill_files():
     for root, dirs, files in os.walk(HERE):
         dirs[:] = sorted(d for d in dirs if not (root == HERE and d in SKILL_SKIP) and not d.startswith('.'))
         for f in sorted(files):
-            if f.startswith('.') or f.endswith('.pyc') or (root == HERE and f == 'SKILL.md'): continue
+            if f.startswith('.') or f.endswith('.pyc') or (root == HERE and (f == 'SKILL.md' or f in SKILL_SKIP_FILES)): continue
             full = os.path.join(root, f)
             yield full, os.path.relpath(full, HERE).replace(os.sep, '/')
 

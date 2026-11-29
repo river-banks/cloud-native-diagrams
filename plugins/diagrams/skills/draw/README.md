@@ -29,7 +29,7 @@ A new style or badge reaches users only when the `version` in `../plugins/diagra
 
 ## Pages around a diagram
 
-`page.js` puts one model on a page: a **layout** picked by the reader's job, a **look**, and a **theme** (Light, Dark or Auto). The page carries both drawings (the light and dark twin) and a Light / Dark / Auto toggle, so the page and the diagram always switch together without a redraw. Beside the toggle a Download menu saves the diagram as PNG or SVG, light or dark; publish the page as an artifact with `capabilities: {downloads: true}` so it can save inside claude.ai (see [pages/README.md](pages/README.md)). The rules are "Putting a diagram on a page" in [STANDARD.md](STANDARD.md); the layouts and the page's words are in [pages/README.md](pages/README.md).
+`page.js` puts one model on a page: a **layout** picked by the reader's job, a **look**, and a **theme** (Light, Dark or Auto). The page carries both drawings (the light and dark twin) and a Light / Dark / Auto toggle, so the page and the diagram always switch together without a redraw. The rules are "Putting a diagram on a page" in [STANDARD.md](STANDARD.md); the layouts and the page's words are in [pages/README.md](pages/README.md).
 
 ```
 node page.js MODEL.json --layout E --look clear --theme auto [--content PAGE.json] [--out OUT.html]
@@ -117,6 +117,10 @@ The renderer adds a footer under the model's `h`: the key and the type, scope an
 Every drawn SVG, on the page and exported, has `role="img"`, a `<title>` (the diagram's title and style) and a `<desc>` written from the model by `model.js` (type, scope, date, each zone and its boxes, then every line in step order with its label), joined with `aria-labelledby`. Screen readers read the description, so the labels you put on lines matter twice. Each box is one `<g class="node" data-id>` holding its rect, text and badge, and badges are plain `<g>` (never a nested `<svg>`), so a page can dim a box with its logo and select a diagram's own `<svg>` alone.
 
 Run both before you commit.
+
+### Tests (`test/`, not shipped)
+
+`node test/run.js` (run by `scripts/check`) holds the invariants in [test/INVARIANTS.md](test/INVARIANTS.md) and pins every bug in [test/BUGS.md](test/BUGS.md): fast pure-Node properties (model shape, word breaking, label sizes, contrast maths, auto layout, the build, the leak guard) and browser properties that draw random valid models (zone trees, 1 to 40 boxes, long, unicode and unbreakable labels, badges, every look and theme) with the real renderer, exporters and page templates in headless Chromium. It is seeded (`--seed=N`, default 61), so a failure prints the same shrunk model every run; `--deep` runs each property 10 times more and `--only=TEXT` picks tests by name. `fast-check` is pinned in `package.json` here and installed on first run. A property that finds a bug is recorded as a counterexample in INVARIANTS.md and marked expected-fail until it is fixed. Add a test for every bug you fix, and a row in BUGS.md.
 
 ## Add a badge
 
