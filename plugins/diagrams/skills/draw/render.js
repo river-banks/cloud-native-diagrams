@@ -170,6 +170,22 @@ function drawDiagram(svg, M0, S, B) {
     text(cx, cy + 4.5, String(n), { size: 12, kind: 'step', weight: 700, anchor: 'middle', fill: E.stepInk || '#fff' }, parent);
   }
   // A brand badge in one of five treatments.
+  // A box's "b": one badge id, or two (["harbor", "trivy"]) for a box that names two products. Two are drawn
+  // in the same s x s square as one: two overlapping round white chips in the flat looks, or side by side
+  // (row: true, isometric) so the pair sits on the block's top face. Both stay inside the node's <g>, so a page fades them together.
+  function badges(b, x, y, s, mode, tint, parent, row) {
+    if (!Array.isArray(b)) return badge(b, x, y, s, mode, tint, parent);
+    if (b.length < 2) return b.length ? badge(b[0], x, y, s, mode, tint, parent) : undefined;
+    const pair = el('g', { class: 'badge-pair' }, parent);
+    if (row) { const k = s * .9; b.slice(0, 2).forEach((id, i) => badge(id, x + s / 2 + (i ? 2 : -k - 2), y + s - k, k, mode, tint, pair)); return; }
+    const k = s * .64, ik = k * .92;
+    [[x, y], [x + s - k, y + s - k]].forEach(([cx, cy], i) => {
+      el('circle', { cx: cx + k / 2, cy: cy + k / 2, r: k / 2, fill: '#ffffff', stroke: tint || S.ink, 'stroke-width': 1.2 }, pair);
+      badge(b[i], cx + (k - ik) / 2, cy + (k - ik) / 2, ik, 'chip', tint, pair);
+      const chip = pair.lastChild && pair.lastChild.querySelector(':scope > rect');   // the chip's white square: the round disc is the chip here
+      if (chip) chip.remove();
+    });
+  }
   function badge(id, x, y, s, mode, tint, parent) {
     const g = el('g', { class: 'badge', 'data-badge': id }, parent);
     if (id.startsWith('g:')) {
@@ -413,7 +429,7 @@ function drawDiagram(svg, M0, S, B) {
     const tint = c.stroke || S.ink;
     if (lay === 'top') {
       const by = nd.y + 9; const cx = nd.x + nd.w / 2;
-      if (nd.b) badge(nd.b, cx - bs / 2, by, bs, N.badge, tint, g);   // inside .node, so a page dims the box and its logo together
+      if (nd.b) badges(nd.b, cx - bs / 2, by, bs, N.badge, tint, g);   // inside .node, so a page dims the box and its logo together
       let y = by + bs + tSize + 4;
       const tt = text(cx, y, nd.t, { size: tSize, kind: 'title', weight: N.weight || 600, anchor: 'middle' }, g);
       y += (Label.wrap(tt, tSize, nd.w - 12, tH) - 1) * tH;
@@ -425,7 +441,7 @@ function drawDiagram(svg, M0, S, B) {
     } else {
       const hasB = !!nd.b;
       const tx = hasB ? nd.x + 14 + bs + 12 : nd.x + nd.w / 2;
-      if (hasB) badge(nd.b, nd.x + 14, nd.y + (nd.h - bs) / 2, bs, N.badge, tint, g);
+      if (hasB) badges(nd.b, nd.x + 14, nd.y + (nd.h - bs) / 2, bs, N.badge, tint, g);
       const anchor = hasB ? 'start' : 'middle';
       const max = hasB ? nd.x + nd.w - tx - 8 : nd.w - 16;
       // draw and wrap first, then centre the whole block in the box
@@ -567,7 +583,7 @@ function drawDiagram(svg, M0, S, B) {
       el('polygon', { points: pts(top), fill: face, stroke: nd.ghost ? S.sub : (nd.hero ? (c.stroke || S.ink) : N.stroke), 'stroke-width': nd.hero ? 2 : N.sw, 'stroke-dasharray': nd.ghost ? '5 4' : null }, g);
       const [cx, cy] = P(nd.x + nd.w / 2, nd.y + nd.h / 2), cyT = cy - lift - DEP;
       const bs = N.bs, sub = nd.s || [];
-      if (nd.b) badge(nd.b, cx - bs / 2, cyT - bs - 4, bs, N.badge, c.stroke || S.ink, g);
+      if (nd.b) badges(nd.b, cx - bs / 2, cyT - bs - 4, bs, N.badge, c.stroke || S.ink, g, true);
       const w = (nd.w + nd.h) * IC - 16;
       const max = Math.max(80, w * .75), tSize = L('title'), sSize = L('sub'), tH = tSize * 1.25, sH = sSize + 3;
       let y = cyT + 13;
@@ -612,7 +628,7 @@ function drawDiagram(svg, M0, S, B) {
     blocks.forEach(b => {
       solid.push(['a block', b.hull, null]);
       b.g.querySelectorAll(':scope > text').forEach(t => solid.push(['a block', null, boxOf(t)]));
-      b.g.querySelectorAll(':scope > g.badge').forEach(t => solid.push(['a badge', null, boxOf(t)]));
+      b.g.querySelectorAll(':scope > g.badge, :scope > g.badge-pair > g.badge').forEach(t => solid.push(['a badge', null, boxOf(t)]));
       if (b.tag) solid.push(['a block', null, b.tag]);
     });
     titleBoxes.forEach(r => solid.push(['a plate title', null, r]));
@@ -668,7 +684,7 @@ function drawDiagram(svg, M0, S, B) {
     hot: M.edges.some(e => e.hot && !flowOf(e)), sync: M.edges.some(e => !e.hot && !e.dash && !e.dot && !e.quiet && !flowOf(e)),
     dash: M.edges.some(e => e.dash), dot: M.edges.some(e => e.dot),
     ghost: M.nodes.some(n => n.ghost), steps: !!E.steps && M.edges.some(e => e.step),
-    glyph: M.nodes.some(n => n.b && n.b.startsWith('g:')),
+    glyph: M.nodes.some(n => [].concat(n.b || []).some(b => b.startsWith('g:'))),
   };
   const items = [];
   const lineSample = (o) => (g, x, y) => {

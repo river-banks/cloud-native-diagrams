@@ -106,6 +106,8 @@ CNCF_FILE.update({'kaito': 'kaito-icon.svg', 'kubeflow-notebooks': 'icon-{v}.svg
 # badge file name -> (GitHub repo, pinned commit, path): Linux Foundation projects whose art is not in cncf/artwork
 LF = {'agentgateway': ('agentgateway/agentgateway', 'ae6db4414b0fbc2e23a27b10ebd384fe28a7e2ee', 'ui/public/favicon.svg')}
 
+CILIUM_IO = '06398c731aeb21f0c4853d835ca476c373b50751'   # cilium/cilium.io brand page art (Hubble, Tetragon)
+SVG_LOGOS = '875d71c5a8e4aa90a33f8b3ea15b8945de9cc183'   # gilbarbara/logos
 # badge file name -> (GitHub repo, pinned commit, path, viewBox or None): other projects' own art.
 # A viewBox crops a logo file to its mark (the name is already on the box, so the wordmark goes).
 PROJ = {
@@ -118,6 +120,26 @@ PROJ = {
     'apptainer': ('apptainer/apptainer', '264417fc7e6ed2e2392de72c7f8ad7bf11c5fb1c', 'docs/logos/apptainer_v3.svg', None),
     'llamaindex': ('run-llama/llama_index', '40d4f79eb9d8f68430692d0cc156483ca2d7f4f6',
                    'docs/src/content/docs/framework/_static/assets/LlamaSquareBlack.svg', None),
+    # added for the tech-stack-v2 test set (issue #66)
+    'hubble': ('cilium/cilium.io', CILIUM_IO, 'src/components/pages/brand/logos/images/hubble-light-1.svg', '0 0 142 90'),
+    'tetragon': ('cilium/cilium.io', CILIUM_IO, 'src/components/pages/brand/logos/images/tetragon-light-1.svg', '19 1 78 80'),
+    'tensorboard': ('tensorflow/tensorboard', 'df8d45c60f9ed0f7e5d9e1aa7c4ed907d3d9f780', 'tensorboard/logo/logo.svg', None),
+    'sigstore': ('sigstore/community', '949654a5995a6cf0a67ffa73e812bb19db325b5a',
+                 'artwork/sigstore/icons/color/sigstore_icon-color.svg', None),
+    'debezium': ('debezium/debezium.github.io', '5e67e83a63c05039e8aed31e34918fc032d58c73',
+                 'assets/images/color_black_debezium_type_600px.svg', '0 0 131 131'),
+    'reloader': ('stakater/reloader-docs', '721f41da7236251f33633bc7a999d396565a5943',
+                 'theme_override/resources/assets/images/logo.svg', None),
+    'feast': ('feast-dev/feast', '9772aed3e7d2cfcaf069f59b0cfa2ebd2af52897', 'ui/src/assets/feast-icon-blue.svg', None),
+    # repo, commit and path on their own lines: "api" in the name next to a commit hash reads to gitleaks as an API key
+    'apicurio': ('Apicurio/apicurio-registry',
+                 'afdefa76778db335082b4df46262c2d6d96ed183',
+                 'branding/icons/svg/apicurio_registry_icon_default.svg', None),
+    # Open WebUI ships its mark only as a PNG inside an SVG; Lobe Icons (MIT) has it as vector
+    'open-webui': ('lobehub/lobe-icons', '05260484d9f4de68f90cc87a634ae68fa4043efd', 'packages/static-svg/icons/openwebui.svg', None),
+    # Microsoft product marks: no Simple Icons entry (removed at Microsoft's request); SVG Logos (CC0) has them
+    'microsoft-teams': ('gilbarbara/logos', SVG_LOGOS, 'logos/microsoft-teams.svg', None),
+    'vscode': ('gilbarbara/logos', SVG_LOGOS, 'logos/visual-studio-code.svg', None),
 }
 
 # our glyph name -> Lucide icon name. HAND names are our own drawings and are never replaced.

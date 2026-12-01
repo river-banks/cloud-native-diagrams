@@ -9,4 +9,4 @@ diagram, unchanged, and follow the owner's brand guidelines where Simple Icons l
 Added for the AI and ML group and the cloud-native sweep (same source, version and licence): `vllm`,
 `ray`, `jupyter`, `jupyterhub` (the Jupyter mark), `huggingface`, `pytorch`, `tensorflow`, `mlflow`, `anaconda`,
 `streamlit`, `gradio`, `posit`, `langgraph`, `qdrant`, `milvus`, `mistralai`, `googlegemini`, `authentik`,
-`nextcloud` and `temporal`.
+`nextcloud` and `temporal`. Added for the tech-stack-v2 test set (#66): `curl`.

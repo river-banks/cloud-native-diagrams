@@ -2,6 +2,7 @@
 //   node check.js            check only
 //   node check.js shots/     also save one PNG per style x example into shots/
 //   node check.js --thumbs   also rewrite thumbs/: one PNG per style and contact-sheet.png (the plugin shows these)
+//   node check.js --page OTHER.html [--style clear] [shots/]   the same checks on another page of models
 // Fails on: page errors, text that cannot shrink to fit its box, a node badge that drew nothing,
 // a style that renders no shapes, horizontal page scroll on a phone, a diagram with no accessible
 // title and description, a style whose text is under 4.5:1 or whose lines and zone edges are under 3:1
@@ -15,9 +16,13 @@ const path = require('path');
 const DM = require('./model.js');
 
 (async () => {
-  const file = 'file://' + path.join(__dirname, 'picker.html');
-  const thumbs = process.argv.includes('--thumbs');
-  const shots = process.argv.slice(2).find(a => a !== '--thumbs');
+  // --page FILE checks another page built like picker.html (testsets/check.py builds one from a test set);
+  // --style ID only that style.
+  const argv = process.argv.slice(2), flag = k => { const i = argv.indexOf(k); return i < 0 ? null : argv.splice(i, 2)[1]; };
+  const pageArg = flag('--page'), onlyStyle = flag('--style');
+  const file = 'file://' + (pageArg ? path.resolve(pageArg) : path.join(__dirname, 'picker.html'));
+  const thumbs = argv.includes('--thumbs');
+  const shots = argv.find(a => a !== '--thumbs');
   const browser = await chromium.launch();
   const page = await browser.newPage({ viewport: { width: 1600, height: 1000 } });
   const errs = [];
@@ -25,7 +30,7 @@ const DM = require('./model.js');
   page.on('console', m => m.type() === 'error' && errs.push('console: ' + m.text()));
 
   await page.goto(file);
-  const { styles, examples } = await page.evaluate(() => ({ styles: STYLES.map(s => s.id), examples: EXAMPLES.map(m => m.id) }));
+  const { styles, examples } = await page.evaluate(only => ({ styles: STYLES.map(s => s.id).filter(s => !only || s === only), examples: EXAMPLES.map(m => m.id) }), onlyStyle);
   // Contrast, from the style tokens (WCAG 2.2: 4.5:1 for text, 3:1 for lines and shapes that carry meaning).
   const lum = hex => { const n = parseInt(hex.slice(1), 16); const f = v => { v /= 255; return v <= .03928 ? v / 12.92 : ((v + .055) / 1.055) ** 2.4; }; return .2126 * f(n >> 16) + .7152 * f(n >> 8 & 255) + .0722 * f(n & 255); };
   const cr = (a, b) => { const x = lum(a), y = lum(b); return (Math.max(x, y) + .05) / (Math.min(x, y) + .05); };
@@ -58,7 +63,7 @@ const DM = require('./model.js');
     await page.waitForTimeout(150);
     const r = await page.evaluate(() => {
       const svg = document.getElementById('main');
-      const want = shown().nodes.filter(n => n.b).map(n => n.b);
+      const want = shown().nodes.flatMap(n => [].concat(n.b || []));
       const empty = [...svg.querySelectorAll('g.badge')].filter(g => !g.querySelector('path, rect, circle, svg')).map(g => g.dataset.badge);
       const ids = (svg.getAttribute('aria-labelledby') || '').split(' ').filter(Boolean);
       return {

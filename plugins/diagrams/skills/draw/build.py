@@ -145,8 +145,9 @@ def mermaid_icons(cat):
 
 # ---------------------------------------------------------------- auto badges
 # A box with no "b" (or "b": "auto") gets a badge from its label: a badge's id, name or "aka" (catalogue.json),
-# or a role or concept glyph's name or alias (glyph_aka). "b": "none" keeps a box bare. Combined labels
-# ("vLLM on KubeRay", "Argo CD + Renovate") take the first part that names something.
+# or a role or concept glyph's name or alias (glyph_aka). "b": "none" keeps a box bare. A label that joins two
+# products ("Harbor + Trivy", "MLflow and TensorBoard") gets both (auto_badges); other combined labels
+# ("vLLM on KubeRay", "Kafka via Strimzi") take the first part that names something.
 SPLIT = re.compile(r'\s+(?:on|over|with|via|and|behind|for|in|into|from|to|plus)\s+|\s*[+&/,;|()\[\]:]\s*|\s+[-–—]\s+', re.I)
 STRICT_GROUPS = {'k8s', 'k8scp'}
 PLAIN_IDS = {'secrets', 'q'}       # ids that are everyday words; these badges match by their name only   # Pod, Service, Job...: plain words, so only a label that is just that word
@@ -156,7 +157,8 @@ def norm(s): return re.sub(r'[^a-z0-9]+', ' ', str(s).lower()).strip()
 
 
 def badge_index(data, glyphs):
-    """phrase -> badge id, and phrase -> g:glyph. A phrase is a normalised name, also kept with its spaces removed."""
+    """phrase -> badge id, phrase -> g:glyph, the phrases that match only a whole part, and the ids of the
+    Kubernetes object badges. A phrase is a normalised name, also kept with its spaces removed."""
     bi, gi, strict = {}, {}, set()
     def put(ix, phrase, ref, is_strict=False):
         for k in {norm(phrase), norm(phrase).replace(' ', '')}:
@@ -172,13 +174,13 @@ def badge_index(data, glyphs):
     for g in glyphs: put(gi, g.replace('-', ' '), 'g:' + g)
     for g, names in data.get('glyphAka', {}).items():
         for a in names: put(gi, a, 'g:' + g)
-    return bi, gi, strict
+    return bi, gi, strict, {i for i, b in data['badges'].items() if b['g'] in STRICT_GROUPS}
 
 
 def match_label(label, index):
     """The badge or g:glyph a box label names, or None. Badges match anywhere in a part of the label, longest
     name first; glyphs (roles, concepts, things) only as the last words of a part ("Research students", not "Dev cluster")."""
-    bi, gi, strict = index
+    bi, gi, strict = index[:3]
     bits = re.split(f'({SPLIT.pattern})', str(label or ''), flags=re.I)   # part, separator, part, ...
     parts = [b for b in bits[::2]]
     for p, part in enumerate(parts):
@@ -209,6 +211,25 @@ def match_label(label, index):
     return None
 
 
+PAIR = re.compile(r'\s+(?:and|with|plus)\s+|\s*[+&]\s*', re.I)
+
+
+def auto_badges(label, index):
+    """What a box with no "b" gets: two badge ids for a label that joins two products ("Harbor + Trivy",
+    "MLflow and TensorBoard", "Cilium with Hubble"), else match_label's one id (or None). Only real badges make a
+    pair; a side that names nothing or only a glyph ("VictoriaMetrics + Logs") leaves the one product."""
+    sides = [s for s in PAIR.split(str(label or '')) if s.strip()]
+    if len(sides) == 2:
+        hits = [match_label(s, index) for s in sides]
+        # a Kubernetes object named by a plain word ("services" finds the Service object) is no product here;
+        # a short product name ("Go", "HF") is
+        plain = lambda s, h: h in index[3] and bool({norm(s), re.sub(r'e?s$', '', norm(s)), re.sub(r's$', '', norm(s))} & index[2])
+        prod = [h for s, h in zip(sides, hits) if h and not h.startswith('g:') and not plain(s, h)]
+        if len(prod) == 2 and prod[0] != prod[1]: return prod
+        if len(prod) == 1 and any(h and h.startswith('g:') for h in hits): return prod[0]   # the product beats a generic word
+    return match_label(label, index)
+
+
 def resolve_badges(m, data=None, glyphs=None, keep_none=False):
     """The model with "b" filled in for boxes that have none (or "auto"). "none" is dropped for drawing, or kept with
     keep_none (build.py resolve), so a resolved model resolves the same way again. Changes m in place."""
@@ -220,7 +241,7 @@ def resolve_badges(m, data=None, glyphs=None, keep_none=False):
             if not keep_none: del n['b']
             continue
         if b and b != 'auto': continue
-        hit = match_label(n.get('t'), ix)
+        hit = auto_badges(n.get('t'), ix)
         if hit: n['b'] = hit
         elif 'b' in n: del n['b']
     return m
@@ -228,15 +249,30 @@ def resolve_badges(m, data=None, glyphs=None, keep_none=False):
 
 # label -> what it must resolve to; build.py check fails if the resolver drifts
 RESOLVE_CASES = [
-    ('vLLM on KubeRay', 'vllm'), ('Cozystack on Talos', 'cozystack'), ('Argo CD + Renovate', 'argo'),
-    ('Kueue + Volcano', 'kueue'), ('NVIDIA GPU Operator + HAMi', 'nvidia'), ('OpenBao + ESO', 'openbao'),
-    ('Kyverno + Trivy', 'kyverno'), ('Open WebUI', 'g:chat'), ('JupyterHub', 'jupyterhub'), ('Grafana', 'grafana'),
+    ('vLLM on KubeRay', 'vllm'), ('Cozystack on Talos', 'cozystack'), ('Argo CD + Renovate', ['argo', 'renovate']),
+    ('Kueue + Volcano', ['kueue', 'volcano']), ('NVIDIA GPU Operator + HAMi', ['nvidia', 'hami']), ('OpenBao + ESO', ['openbao', 'external-secrets']),
+    ('Kyverno + Trivy', ['kyverno', 'trivy']), ('Open WebUI', 'open-webui'), ('Chat UI', 'g:chat'), ('JupyterHub', 'jupyterhub'), ('Grafana', 'grafana'),
     ('Students', 'g:student'), ('Researchers', 'g:researcher'), ('Lecturers', 'g:lecturer'), ('Admins', 'g:admin'),
-    ('Hosted apps', 'g:apps'), ('Notebook servers', 'g:notebook'), ('agentgateway + kagent', 'agentgateway'),
+    ('Hosted apps', 'g:apps'), ('Notebook servers', 'g:notebook'), ('agentgateway + kagent', ['agentgateway', 'kagent']),
     ('Ceph', 'ceph'), ('Traefik / Keycloak', 'traefikproxy'), ('Research students', 'g:student'),
     ('Talos Linux', 'talos'), ('Grafana Loki', 'grafana'), ('Pod', 'k8s-pod'), ('Service mesh', None),
-    ('Pub/Sub', 'gcp-pubsub'), ('Pub/Sub + Cloud Run', 'gcp-pubsub'), ('Cloud Run + Pub/Sub', 'gcp-run'),
+    ('Pub/Sub', 'gcp-pubsub'), ('Pub/Sub + Cloud Run', ['gcp-pubsub', 'gcp-run']), ('Cloud Run + Pub/Sub', ['gcp-run', 'gcp-pubsub']),
     ('Dev cluster', None), ('Users', 'g:users'), ('End users', 'g:end-user'), ('Secrets store', None), ('Amazon SQS', 'sqs'), ('Lambda', 'lambda'), ('Job queue', None), ('Platform admins', 'g:admin'), ('GPU nodes', 'g:gpu'),
+    # issue #66: new logos, product names that used to miss, and two badges for two products
+    ('Hubble', 'hubble'), ('Hubble relay', 'hubble'), ('Hubble UI', 'hubble'), ('Cilium Hubble', 'hubble'), ('Tetragon', 'tetragon'),
+    ('TensorBoard', 'tensorboard'), ('Sigstore', 'sigstore'), ('cosign', 'sigstore'), ('Rekor', 'sigstore'), ('Fulcio', 'sigstore'),
+    ('cosign sign', 'sigstore'), ('Signed images only', 'sigstore'), ('Debezium', 'debezium'), ('Stakater Reloader', 'reloader'),
+    ('Reloader', 'reloader'), ('Microsoft Teams', 'microsoft-teams'), ('Teams channel', 'microsoft-teams'), ('Teams chat', 'microsoft-teams'),
+    ('Platform Teams channel', 'microsoft-teams'), ('Teams', 'g:team'), ('Project team', 'g:team'), ('Feast', 'feast'),
+    ('Visual Studio Code', 'vscode'), ('VS Code', 'vscode'), ('curl', 'curl'), ('Apicurio Registry', 'apicurio'),
+    ('Kafka Schema Registry', 'apicurio'), ('KubeSpawner', 'jupyterhub'), ('TEI embeddings', 'huggingface'),
+    ('Text Embeddings Inference', 'huggingface'), ('Trace store', None), ('Tempo', 'grafana'), ('Jaeger', 'jaeger'),
+    ('VolumeSnapshots + Velero', 'velero'), ('Kube API OIDC', 'kubernetes'), ('Harbor + Trivy', ['harbor', 'trivy']),
+    ('MLflow + TensorBoard', ['mlflow', 'tensorboard']), ('Cilium + Hubble', ['cilium', 'hubble']),
+    ('Vault Community + ESO', ['vault', 'external-secrets']), ('VictoriaMetrics + Logs', 'victoriametrics'),
+    ('MLflow and TensorBoard', ['mlflow', 'tensorboard']), ('Cilium with Hubble', ['cilium', 'hubble']), ('Apps and services', 'g:apps'), ('Go + Rust', ['go', 'rust']), ('HF + MLflow', ['huggingface', 'mlflow']),
+    ('Pods and Services', 'k8s-pod'),
+    ('Cozystack dashboard + API', 'cozystack'), ('Kafka on Strimzi', 'apachekafka'),
 ]
 
 
@@ -247,8 +283,8 @@ def check_resolver(data, glyphs):
     twice = resolve_badges(json.loads(json.dumps(once)), data, glyphs)
     if [n.get('b') for n in twice['nodes']] != [None, 'grafana']: errs.append('auto badges: "b": "none" does not survive build.py resolve')
     for label, want in RESOLVE_CASES:
-        got = match_label(label, ix)
-        if got != want: errs.append(f'auto badges: "{label}" gives {got!r}, expected {want!r} (match_label in build.py)')
+        got = auto_badges(label, ix)
+        if got != want: errs.append(f'auto badges: "{label}" gives {got!r}, expected {want!r} (auto_badges, match_label in build.py)')
     for g in data.get('glyphAka', {}):
         if g not in glyphs: errs.append(f'catalogue.json: glyph_aka names unknown glyph "{g}"')
     return errs
@@ -308,9 +344,13 @@ def lint_model(m, lib, glyphs, w):
     for n in m.get('nodes', []):
         b = n.get('b')
         if not b: continue
-        if b.startswith('g:'):
-            if b[2:] not in glyphs: errs.append(f'{w}: node "{n["id"]}" uses unknown glyph "{b}" (add it to badges/glyphs.json)')
-        elif b not in lib: errs.append(f'{w}: node "{n["id"]}" uses unknown badge "{b}" (add it to badges/catalogue.json)')
+        if isinstance(b, list):
+            if not 1 <= len(b) <= 2 or len(set(b)) != len(b) or not all(isinstance(x, str) and x not in ('auto', 'none') for x in b):
+                errs.append(f'{w}: node "{n.get("id")}": "b" as a list names one or two different badges, e.g. ["harbor", "trivy"]'); continue
+        for b in (b if isinstance(b, list) else [b]):
+            if b.startswith('g:'):
+                if b[2:] not in glyphs: errs.append(f'{w}: node "{n["id"]}" uses unknown glyph "{b}" (add it to badges/glyphs.json)')
+            elif b not in lib: errs.append(f'{w}: node "{n["id"]}" uses unknown badge "{b}" (add it to badges/catalogue.json)')
     return errs
 
 
@@ -466,7 +506,7 @@ def find():
     for i, n, g, a in hit: print(f'{i:<22} {n:<34} {g}' + (f'  (also: {", ".join(a)})' if a and words else ''))
     if words:
         ix = badge_index(lib, glyphs)
-        auto = match_label(' '.join(sys.argv[2:]), ix)
+        auto = auto_badges(' '.join(sys.argv[2:]), ix)
         if auto: print(f'\nauto: a box labelled "{" ".join(sys.argv[2:])}" with no "b" gets {auto}')
         miss = [w for w in words if not any(has(r, w) for r in rows)]
         if miss: print(f'\nno badge for: {", ".join(miss)}. For a person use a role glyph (g:student, g:researcher, g:lecturer, '
