@@ -18,6 +18,7 @@
 const fs = require('fs'), os = require('os'), path = require('path');
 const { execFileSync } = require('child_process');
 const DM = require('./model.js');
+const { stampPage } = require('./version.js');   // <meta name="generator"> and a quiet "Drawn with diagrams X.Y.Z" line
 
 const LAYOUTS = [
   { id: 'A', key: 'scroll-along', name: 'Scroll-along', group: 'Explainer', job: 'explain', face: null,
@@ -217,7 +218,7 @@ function build(layout, tw, M, given, theme, faces) {
   t = t.replace(/<!--FIG:(\w+)-->/g, (m, name) => figure(tw, name, P.title));
   const left = t.match(/<!--[A-Z]+(:\w+)?-->|\/\*(FONTS|DGCSS|DGJS)\*\/|@theme (light|dark)/);
   if (left) throw new Error(`${layout.key}: placeholder ${left[0]} left in the page`);
-  return t;
+  return stampPage(t);
 }
 
 async function main() {

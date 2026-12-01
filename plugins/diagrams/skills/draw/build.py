@@ -22,9 +22,11 @@
                             package this folder as one uploadable skill named diagrams (SKILL.md is the source)
                             for claude.ai, the Claude desktop app and Cowork; default dist/diagrams-skill.zip
   python3 build.py plugin [DIR]
-                            write ../plugins/diagrams/skills and commands (/diagrams:styles, /diagrams:page, /diagrams:gallery), the plugin the
+                            write ../plugins/diagrams/skills and commands (/diagrams:styles, /diagrams:page, /diagrams:gallery,
+                            /diagrams:version), the plugin the
                             marketplace serves: one self-contained skill (`draw`) with the same files as the zip, so it works
-                            in claude.ai chat too
+                            in claude.ai chat too. The plugin and the zip carry a VERSION file (from plugin.json) that
+                            export.js and page.js stamp into every SVG and page they write
 
 Everything is plain JSON so that adding a style, an example or a badge is one file or one line.
 """
@@ -446,6 +448,7 @@ def assemble(models, preview=False):
     data = (f'const STYLES = {json.dumps(styles(), ensure_ascii=False)};\n'
             f'const EXAMPLES = {json.dumps(models, ensure_ascii=False)};\n'
             f'const PREVIEW = {"true" if preview else "false"};\n'
+            f'const DIAGRAMS_VERSION = {json.dumps(installed_version())};\n'
             f'const GLYPHS = {open(path("badges", "glyphs.json")).read()};\n'
             f'const BADGE_DATA = {open(path("badges", "badges.json")).read()};')
     page = open(path('page.html'), encoding='utf-8').read()
@@ -523,7 +526,7 @@ def resolve_cmd():
 
 
 SKILL_SKIP = {'.cache', 'dist', 'node_modules', '__pycache__', 'test'}   # test/: the property suite, not shipped
-SKILL_SKIP_FILES = {'package.json', 'package-lock.json'}   # the suite's pinned dev dependencies
+SKILL_SKIP_FILES = {'package.json', 'package-lock.json', 'VERSION'}   # the suite's pinned dev dependencies; VERSION is written from plugin.json
 
 
 def skill_md(name='draw'):
@@ -580,6 +583,25 @@ def skill_files():
             yield full, os.path.relpath(full, HERE).replace(os.sep, '/')
 
 
+PLUGIN_JSON = os.path.join(HERE, '..', 'plugins', 'diagrams', '.claude-plugin', 'plugin.json')
+
+
+def plugin_version():
+    """The one source of the version: plugins/diagrams/.claude-plugin/plugin.json. The skill carries it as VERSION."""
+    v = load(PLUGIN_JSON).get('version', '')
+    if not re.fullmatch(r'\d+\.\d+\.\d+', v): sys.exit(f'{PLUGIN_JSON}: version {v!r} is not semver (MAJOR.MINOR.PATCH)')
+    return v
+
+
+def installed_version():
+    """The version this copy is: VERSION beside this file in a built skill, else plugin.json in the source checkout."""
+    try:
+        v = open(path('VERSION'), encoding='utf-8').read().strip()
+        if re.fullmatch(r'\d+\.\d+\.\d+', v): return v
+    except OSError: pass
+    return plugin_version() if os.path.exists(PLUGIN_JSON) else 'unknown'
+
+
 def build_skill():
     out = sys.argv[2] if len(sys.argv) > 2 else path('dist', 'diagrams-skill.zip')
     check()
@@ -588,9 +610,10 @@ def build_skill():
     n = 0
     with zipfile.ZipFile(out, 'w', zipfile.ZIP_DEFLATED) as z:
         z.writestr('diagrams/SKILL.md', md)
+        z.writestr('diagrams/VERSION', plugin_version() + '\n')
         for full, rel in skill_files():
             z.writestr('diagrams/' + rel, skill_text(full, rel)); n += 1
-    print(f'{out}: skill "diagrams", {n + 1} files, {os.path.getsize(out) // 1024} KB')
+    print(f'{out}: skill "diagrams" {plugin_version()}, {n + 2} files, {os.path.getsize(out) // 1024} KB')
 
 
 PLUGIN_OUT = os.path.join(HERE, '..', 'plugins', 'diagrams')
@@ -622,6 +645,25 @@ GALLERY_COMMAND = ('---\ndescription: Browse every kind of diagram (Map, Sequenc
                    '- Ask the user to pick by number, letter or the words under a picture ("page, Plate, Sketch"), then '
                    'draw or build exactly that. Clear is the default look when none is picked.\n')
 
+VERSION_COMMAND = ('---\ndescription: Say which version of diagrams is installed, the latest published version, and whether '
+                   'this copy is behind.\n---\n\n'
+                   'Use the `draw` skill from this plugin. Run `node SKILL/version.js --check` (SKILL is the folder holding '
+                   'the skill\'s SKILL.md) and show its three lines as they are: the installed version, the latest published '
+                   'version (or that it could not be read: offline, or a broken check when a reply came back that is not a version), and "Up to date" or "Behind: ...".\n\n'
+                   '- If it says "Behind: run ..." (a Claude Code install from the cloud-native-diagrams marketplace) and you can '
+                   'run shell commands here, show the update command it prints and ask the '
+                   'user whether to run it; run it only when they say yes (it installs new code from the public repo), then '
+                   'say the new version takes effect in a new session. Where you cannot (claude.ai chat, Cowork), tell the '
+                   'user to sync the plugin (Customize > Plugins) or download the newest skill zip.\n'
+                   '- If it says "Behind: sync the plugin ..." (a synced `diagrams@synced` install, an uploaded skill or a '
+                   'copy), pass that advice on as it is. Do not offer a `claude plugin` command there: that marketplace is '
+                   'not known locally, so the command fails.\n'
+                   '- If node is not available, read `SKILL/VERSION` for the installed version and fetch '
+                   'https://raw.githubusercontent.com/river-banks/cloud-native-diagrams/main/plugins/diagrams/.claude-plugin/plugin.json '
+                   'for the latest; offline, say so.\n'
+                   '- Every SVG this skill exports says which version drew it (`data-diagrams-version` on the root `<svg>` and a '
+                   'first-line comment), and every page carries `<meta name="generator">` and a "Drawn with diagrams X.Y.Z" line.\n')
+
 
 def build_plugin():
     """Write the generated part of plugins/diagrams, the plugin the marketplace serves.
@@ -640,7 +682,9 @@ def build_plugin():
     with open(os.path.join(out, 'commands', 'styles.md'), 'w', encoding='utf-8', newline='\n') as f: f.write(STYLES_COMMAND)
     with open(os.path.join(out, 'commands', 'page.md'), 'w', encoding='utf-8', newline='\n') as f: f.write(PAGE_COMMAND)
     with open(os.path.join(out, 'commands', 'gallery.md'), 'w', encoding='utf-8', newline='\n') as f: f.write(GALLERY_COMMAND)
+    with open(os.path.join(out, 'commands', 'version.md'), 'w', encoding='utf-8', newline='\n') as f: f.write(VERSION_COMMAND)
     with open(os.path.join(skill, 'SKILL.md'), 'w', encoding='utf-8', newline='\n') as f: f.write(skill_md())
+    with open(os.path.join(skill, 'VERSION'), 'w', encoding='utf-8', newline='\n') as f: f.write(plugin_version() + '\n')
     n = 0
     for full, rel in skill_files():
         dest = os.path.join(skill, rel)
@@ -649,7 +693,7 @@ def build_plugin():
             with open(dest, 'wb') as f: f.write(skill_text(full, rel))
         else: shutil.copy2(full, dest)
         n += 1
-    print(f'{os.path.relpath(out)}: plugin "diagrams", skill "draw" with {n + 1} files')
+    print(f'{os.path.relpath(out)}: plugin "diagrams" {plugin_version()}, skill "draw" with {n + 2} files')
 
 
 if __name__ == '__main__':

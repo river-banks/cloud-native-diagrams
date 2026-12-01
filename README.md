@@ -147,4 +147,4 @@ Only use one copy: if the marketplace later works for you, remove the uploaded s
 /plugin install diagrams@cloud-native-diagrams
 ```
 
-Then use `/diagrams:draw` and `/diagrams:styles`.
+Then use `/diagrams:draw` and `/diagrams:styles`. Every diagram says which version drew it; run `/diagrams:version` to check yours.

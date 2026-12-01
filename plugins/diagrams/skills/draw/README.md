@@ -13,6 +13,7 @@ Then, in any project:
 - **Just ask for a diagram** ("draw our checkout architecture"), or type `/diagrams:draw`. Claude writes the diagram as a model, draws it in the house standard, **Clear** (see [STANDARD.md](STANDARD.md)), and saves it as SVG and PNG next to the model in `docs/diagrams/`. Say a look by name ("in Sketch", "make it Dark") to get it in that look instead; the first time, it shows the six looks as a picture. Every product gets its logo from the badge library.
 - **`/diagrams:styles`** shows the six looks and the badge library without drawing anything.
 - **`/diagrams:page`** builds a page around a diagram from three choices: a layout (A Scroll-along, B Plate, C Long read, D Incident review, E Reference, F Explorer), a look and a theme (Light, Dark or Auto). Name them ("page, Long read, Blueprint, dark"), say "show me all" to pick from pictures, or say nothing and answer one question. See [Pages](#pages-around-a-diagram).
+- **`/diagrams:version`** says which version is installed, the latest published one, and "Up to date" or how to update. Every diagram says which version drew it: every SVG carries `data-diagrams-version` on its root `<svg>` and a first-line comment, and every page a `<meta name="generator">` and a quiet "Drawn with diagrams X.Y.Z" line (`version.js`; the plugin and the zip carry a `VERSION` file written from `plugin.json`).
 
 ### For maintainers
 

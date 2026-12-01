@@ -21,6 +21,7 @@ catch (e) { console.error('export.js needs Playwright: npm i -g playwright && np
 const { execFileSync } = require('child_process');
 const fs = require('fs'), os = require('os'), path = require('path');
 const DM = require('./model.js');
+const { stampSVG } = require('./version.js');   // which version drew it: a comment and an attribute, nothing drawn
 
 const argv = process.argv.slice(2);
 const ti = argv.indexOf('--theme'), theme = ti >= 0 ? argv.splice(ti, 2)[1] : 'light';
@@ -57,6 +58,7 @@ catch (e) { process.exit(1); }
         empty: [...svg.querySelectorAll('g.badge')].filter(g => !g.querySelector('path, rect, circle')).map(g => g.dataset.badge),
       };
     });
+    r.svg = stampSVG(r.svg);
     let out;
     if (style === 'all') { fs.mkdirSync(stem, { recursive: true }); out = path.join(stem, `${r.id}-${st}${th === 'dark' ? '-dark' : ''}`); }
     else { out = stem + (th === 'dark' && theme === 'both' ? '-dark' : ''); fs.mkdirSync(path.dirname(path.resolve(out)), { recursive: true }); fs.writeFileSync(out + '.svg', r.svg); }

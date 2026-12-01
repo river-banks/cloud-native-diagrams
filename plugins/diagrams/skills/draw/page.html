@@ -185,7 +185,8 @@ function diagramSVG() {
   const fams = new Set([...c.querySelectorAll('text')].map(t => t.getAttribute('font-family').split(',')[0].replace(/['"]/g, '').trim()));
   const css = [...document.styleSheets[0].cssRules].filter(r => r instanceof CSSFontFaceRule && fams.has(r.style.getPropertyValue('font-family').replace(/['"]/g, '').trim())).map(r => r.cssText).join('\n');
   const st = document.createElementNS('http://www.w3.org/2000/svg', 'style'); st.textContent = css; c.insertBefore(st, c.querySelector('desc').nextSibling);
-  return new XMLSerializer().serializeToString(c);
+  c.setAttribute('data-diagrams-version', DIAGRAMS_VERSION);   // which version drew it (export.js stamps the same)
+  return `<!-- drawn with diagrams ${DIAGRAMS_VERSION} (river-banks/cloud-native-diagrams) -->\n` + new XMLSerializer().serializeToString(c);
 }
 function save(blob, ext) { const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = `${MODEL.id}${view === 'sequence' && hasSteps(MODEL) ? '-sequence' : ''}-${cur.id}${theme === 'dark' ? '-dark' : ''}.${ext}`; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 1000); }
 document.getElementById('dl-svg').onclick = () => save(new Blob([diagramSVG()], { type: 'image/svg+xml' }), 'svg');
