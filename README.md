@@ -1,150 +1,108 @@
 # cloud-native-diagrams
 
-A Claude plugin for drawing architecture diagrams of cloud-native and infrastructure systems: Kubernetes clusters, CNCF projects (Argo, Flux, Harbor, Cilium, Prometheus and more), Proxmox and on-prem sites. Describe a system, or point Claude at your repo, and it draws the diagram with a real logo on every product and a label on every line.
+**Describe a system in plain words. Claude draws the architecture diagram, with a real logo on every product and a label on every line.**
+
+It works in Claude Code, in claude.ai (chat, Cowork and mobile), and with any other model that can follow a `SKILL.md`. It has 320 logos built in: Kubernetes, CNCF projects, Proxmox and on-prem kit, AWS, Google Cloud and Azure.
 
 ![One diagram drawn in all six looks: Clear, Sketch, Blueprint, Isometric, Dark and Infographic](docs/looks/all-looks.png)
 
-It bundles 320 logos for Kubernetes objects, CNCF projects, Kubernetes distributions, Proxmox and virtualisation, servers and storage, networking, observability, AWS, Google Cloud and Azure.
+---
 
-This repo is a published copy. It is updated automatically, so please don't edit it here.
+## 1. Install
 
-**Contents:** [The six looks](#the-six-looks) · [How to use it](#how-to-use-it) · [Install in claude.ai](#install-in-claudeai-reaches-chat-cowork-mobile-and-claude-code) · [If your work account won't add the marketplace](#if-your-work-account-wont-add-the-marketplace) · [Install in Claude Code only](#install-in-claude-code-only)
+Pick the row that matches where you use Claude.
 
-## The six looks
-
-Every diagram is drawn in **Clear** unless you ask for another look by name. All six below are the same diagram (an example GitOps platform on Proxmox), so you can compare them directly. Click a picture to see it full size.
-
-| Look | Good for | Preview |
+| Where you use Claude | Do this | Then type |
 |---|---|---|
-| **Clear** (default) | ADRs, runbooks, READMEs, explainers: white canvas, colour with one named meaning, every line labelled. | [![Clear](docs/looks/clear.png)](docs/looks/clear.png) |
-| **Sketch** | Design reviews, blog posts, talks: anything that should feel like a whiteboard and invite comment. | [![Sketch](docs/looks/sketch.png)](docs/looks/sketch.png) |
-| **Blueprint** | Infrastructure and network detail, runbooks: when it should feel exact rather than friendly. | [![Blueprint](docs/looks/blueprint.png)](docs/looks/blueprint.png) |
-| **Isometric** | Overview slides, posters and onboarding: where things run, at a glance. Not for detailed data flows. | [![Isometric](docs/looks/iso.png)](docs/looks/iso.png) |
-| **Dark** | Slides in a dark deck, on-call and SRE material, screens next to real dashboards. | [![Dark](docs/looks/dark.png)](docs/looks/dark.png) |
-| **Infographic** | Social posts, onboarding, one-slide summaries: when it must read from across the room. | [![Infographic](docs/looks/infographic.png)](docs/looks/infographic.png) |
+| **claude.ai, Team or Enterprise plan**<br>(your organisation turns off plugin marketplaces) | Download [`diagrams-skill.zip`](https://github.com/river-banks/cloud-native-diagrams/raw/main/diagrams-skill.zip), then go to **Customize › Skills › Add** and upload it | `/diagrams` |
+| **Claude Code** | `/plugin marketplace add river-banks/cloud-native-diagrams`<br>`/plugin install diagrams@cloud-native-diagrams` | `/diagrams:draw` |
+| **claude.ai, marketplaces allowed** | Go to **Customize › Plugins › Add marketplace**, enter `river-banks/cloud-native-diagrams`, add **diagrams** and turn on **Sync automatically** | `/draw` |
+| **Any other model or agent** | Unzip [`diagrams-skill.zip`](https://github.com/river-banks/cloud-native-diagrams/raw/main/diagrams-skill.zip) and give the model `SKILL.md` as its instructions, with the folder beside it. It needs Python 3, and Node with Playwright to export PNG and SVG | *ask in plain words* |
 
-## How to use it
+> [!TIP]
+> An uploaded zip does not update itself. Ask "which diagrams version is this?" (or run `/diagrams:version` in Claude Code) to see whether you are behind, then upload the newest zip. If **Skills › Add** is missing, an Owner needs to turn on **User-created skills** in Organization settings. Keep only one copy: if you switch to the marketplace, remove the uploaded skill.
 
-### 1. Ask for a diagram
+---
 
-Start your message with the draw command, then describe what you want in plain words:
+## 2. Use it
 
-- In **claude.ai** (chat, Cowork, mobile): type `/draw`
-- In **Claude Code**: type `/diagrams:draw`
-
-You can also just ask ("draw me an architecture diagram of...") and Claude picks the skill up by itself. The command makes sure it does.
-
-### 2. Example prompts
-
-Kubernetes and GitOps:
+### The one line to remember
 
 ```
-/draw our GitOps flow: developers push to GitLab, CI builds images into Harbor,
-Argo CD syncs the config repo into three namespaces on a Talos cluster.
-Show Cilium as the gateway and where cert-manager gets certificates.
+/diagrams:draw  <what to draw>   in <Look>   as a sequence   on a <Layout> page   <light|dark>
+                   required        optional     optional          optional              optional
 ```
 
-```
-/draw how a request reaches the checkout service: Cloudflare, the load balancer,
-ingress-nginx, then the checkout and payment Deployments. Number the steps.
-```
+Everything after the command is plain English, in any order. Leave the options out and you get a diagram in **Clear** with the light theme. On claude.ai, start with `/diagrams` (uploaded zip) or `/draw` (plugin) and add the same words.
 
-CNCF observability and delivery:
+### Looks: say the name
 
-```
-/draw our observability stack: apps send traces through the OpenTelemetry Collector
-to Jaeger, Fluent Bit ships logs to Elasticsearch, Prometheus scrapes metrics into Thanos,
-Grafana reads them all and PagerDuty pages on-call.
-```
+|  |  |  |
+|:---:|:---:|:---:|
+| [![Clear](docs/looks/clear.png)](docs/looks/clear.png)<br>**Clear** *(default)*<br>docs, ADRs, runbooks | [![Sketch](docs/looks/sketch.png)](docs/looks/sketch.png)<br>**Sketch**<br>design reviews, blogs | [![Blueprint](docs/looks/blueprint.png)](docs/looks/blueprint.png)<br>**Blueprint**<br>network and infra detail |
+| [![Isometric](docs/looks/iso.png)](docs/looks/iso.png)<br>**Isometric**<br>overview slides, posters | [![Dark](docs/looks/dark.png)](docs/looks/dark.png)<br>**Dark**<br>dark decks, on-call screens | [![Infographic](docs/looks/infographic.png)](docs/looks/infographic.png)<br>**Infographic**<br>social posts, one-slide summaries |
 
-```
-/draw how Flux promotes a release from dev to staging to prod clusters,
-with the Harbor registry and the Git repos it watches.
-```
+### I want… → type this
 
-Proxmox and on-prem:
+| I want… | Type |
+|---|---|
+| A diagram for a README or runbook | `/diagrams:draw <system>` |
+| The same diagram for a dark slide deck | `make it Dark` |
+| A whiteboard feel for a design review | `/diagrams:draw <system> in Sketch` |
+| The steps of one request in order | `/diagrams:draw <request path> as a sequence` |
+| A blog post built around the diagram | `/diagrams:page Long read, Clear, auto` |
+| A postmortem page | `/diagrams:page Incident review` |
+| A wiki page people can explore | `/diagrams:page Explorer, Blueprint` |
+| Mermaid for a GitHub README | `export it as Mermaid` |
+| A file I can edit by hand | `give me a draw.io file` |
+| My repo's architecture | `/diagrams:draw the architecture of this repo` |
 
-```
-/draw our on-prem site: a 3-node Proxmox cluster running RKE2, Ceph for block storage,
-TrueNAS for backups, OPNsense and HAProxy in front. Mark the second site as planned.
-```
+Then keep talking: *"add Velero backing up to MinIO"*, *"label that line kube API 6443"*, *"mark the second site as planned"*. Claude keeps the diagram as a small model file, so changes and look switches never start from scratch.
 
-From your own files (Claude Code, or any app where you've attached the files):
+### Commands
 
-```
-/diagrams:draw the architecture of this repo, from the Helm charts and Terraform in deploy/
-```
+| Command | What it does |
+|---|---|
+| `/diagrams:draw` | Draw a diagram from your description or your repo |
+| `/diagrams:styles` | Show the six looks as pictures |
+| `/diagrams:gallery` | Show every kind, page layout and look as pictures, each labelled with the words to ask for it |
+| `/diagrams:page` | Build a web page around a diagram (explainer, blog, wiki) |
+| `/diagrams:version` | Show your version and whether a newer one is out |
 
-Tips: name the real products (Claude puts their logos on; anything without a logo gets a plain icon), say which question the diagram should answer, and say who it is for. Claude asks only for what it can't work out.
+These are the Claude Code names. In claude.ai, ask in plain words instead ("show me the styles", "build a page").
 
-### 3. Pick a look
+### The logo library
 
-Claude draws in **Clear** first. To get another look, say its name, in the first request or afterwards:
+You don't pick icons yourself. Name the real product in your request ("Argo CD", "Harbor", "Proxmox") and Claude puts its logo on the box. Things with no brand (a server, a firewall, a team of developers) get a plain line icon instead.
 
-```
-/draw ... in Blueprint
-make it Sketch
-same diagram in Dark for my slides
-```
+| What's in it | Examples |
+|---|---|
+| **Kubernetes** objects and control plane | Pod, Deployment, Service, Ingress, kubelet, API server |
+| **CNCF** projects | Argo, Flux, Harbor, Cilium, Prometheus, OpenTelemetry, KEDA, Kyverno |
+| **Kubernetes distributions** | Talos, RKE2, k3s, OpenShift |
+| **Virtualisation and on-prem** | Proxmox, Ceph, TrueNAS, OPNsense, HAProxy |
+| **Observability, data, AI and ML** | Grafana, Jaeger, Kafka, MLflow, vLLM |
+| **Clouds** | AWS, Google Cloud, Azure |
 
-The names are **Clear**, **Sketch**, **Blueprint**, **Isometric**, **Dark** and **Infographic** (any case). Not sure which suits the job? Ask "which look is best for a conference talk?" and Claude recommends one. To see them all as pictures in a chat, type `/diagrams:styles` in Claude Code, or ask "show me the diagram styles".
+To check for a logo, ask "is there a logo for Kafka?" (in Claude Code, `/diagrams:styles` also lets you search the whole library). The plugin calls these logos *badges*, so you may see that word in its replies.
 
-### 4. Ask for changes
+**Missing a logo?** [Open an issue](https://github.com/river-banks/cloud-native-diagrams/issues/new) with the product name and a link to its official SVG logo. Logos are added to the library at source and arrive in the next version for everyone.
 
-Reply in plain words, as you would to a colleague. Claude edits the diagram and draws it again:
+<details>
+<summary><b>All the options</b> (kinds, page layouts, themes, file formats)</summary>
 
-```
-add Velero backing up to a MinIO bucket off-site
-move Grafana into the monitoring namespace
-the line from Argo CD to the cluster should say "kube API 6443"
-mark the second cluster as planned
-drop the developer box, it's obvious
-```
+| Option | Choices | Default |
+|---|---|---|
+| **Look** | Clear, Sketch, Blueprint, Isometric, Dark, Infographic | Clear |
+| **Kind** | Map (the parts and what talks to what), Sequence (one request in time order) | Map |
+| **Page layout** | A Scroll-along, B Plate, C Long read, D Incident review, E Reference, F Explorer | none (just the diagram) |
+| **Theme** | Light, Dark, Auto (follows the reader's device) | Light |
+| **Files** | PNG and SVG every time, plus the `.json` model; ask for Mermaid, draw.io, or light and dark twins | PNG + SVG |
 
-Claude keeps the diagram as a small model file, so changes and look switches never start from scratch.
+In Claude Code the files go in your project under `docs/diagrams/`. In claude.ai and Cowork they come back as files in the chat.
 
-### 5. What you get
+</details>
 
-- **PNG** (2x, sharp on slides and in docs) and **SVG** (fonts embedded, scales to any size).
-- The **model file** (`<name>.json`): bring it back in a later chat and ask for changes or a new look.
-- A **preview page** showing your diagram in every look, each with Download SVG and Download PNG buttons.
-- On request: **Mermaid** for a README or ADR, a **sequence diagram** of the numbered steps, or a **draw.io** file you can edit by hand.
+---
 
-In Claude Code the files go in your project under `docs/diagrams/`. In claude.ai and Cowork they come back as files in the chat (or in your working folder in Cowork).
-
-Before handing it over, Claude reads the picture back as a newcomer would and fixes crossed lines, missing labels and cramped boxes.
-
-## Install in claude.ai (reaches chat, Cowork, mobile and Claude Code)
-
-1. In claude.ai, open **Customize**, then **Plugins**.
-2. Select **Add**, then **Add marketplace**, and enter `river-banks/cloud-native-diagrams`.
-3. Find **diagrams** and select **Add**.
-4. Open the marketplace and turn on **Sync automatically**.
-
-Then type `/` in a new chat and look for **draw**.
-
-## If your work account won't add the marketplace
-
-Some organisations on a Team or Enterprise plan stop members adding marketplaces, so step 2 above ends with **Failed to add marketplace**. You can still use the skill:
-
-1. Download [`diagrams-skill.zip`](https://github.com/river-banks/cloud-native-diagrams/raw/main/diagrams-skill.zip) from this repo (or run `curl -LO https://github.com/river-banks/cloud-native-diagrams/raw/main/diagrams-skill.zip`).
-2. In claude.ai, open **Customize**, then **Skills**, select **Add** and upload the zip. It appears as the **diagrams** skill.
-
-With the uploaded skill, start your request with `/diagrams` instead of `/draw`; everything in [How to use it](#how-to-use-it) works the same.
-
-An uploaded skill doesn't update itself: download and upload the zip again when you want the newest version. If the upload option is missing too, your organisation has turned off member skills; ask an Owner to turn on **User-created skills** (Organization settings > Plugins & skills > Policy), or to allow this one marketplace in **Organization settings > Claude Code > Managed settings**:
-
-```json
-"strictKnownMarketplaces": [{"source": "github", "repo": "river-banks/cloud-native-diagrams"}]
-```
-
-Only use one copy: if the marketplace later works for you, remove the uploaded skill.
-
-## Install in Claude Code only
-
-```
-/plugin marketplace add river-banks/cloud-native-diagrams
-/plugin install diagrams@cloud-native-diagrams
-```
-
-Then use `/diagrams:draw` and `/diagrams:styles`. Every diagram says which version drew it; run `/diagrams:version` to check yours.
+<sub>This repo is a published copy and updates automatically, so please don't edit it here. Every diagram records the version that drew it.</sub>

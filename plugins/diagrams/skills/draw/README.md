@@ -6,7 +6,7 @@ A catalogue of looks for architecture and system diagrams, and a library of bran
 
 This folder is also a plugin, so you never have to remember style names. It works in claude.ai chat (web, desktop and mobile), Cowork and Claude Code.
 
-**Install it once per claude.ai account:** open **Customize > Plugins**, select **Add > Add marketplace**, enter `river-banks/cloud-native-diagrams` (the public copy of this plugin), add **diagrams**, and turn on **Sync automatically**. That reaches chat, Cowork, mobile and every Claude Code home signed in to that account, where it shows as `diagrams@synced`, and every update arrives by itself. If a restricted work account won't add the marketplace, upload the skill zip under **Customize > Skills** instead; it doesn't update itself. [The install guide](https://github.com/river-banks/cloud-native-diagrams#install-in-claudeai-reaches-chat-cowork-mobile-and-claude-code) has the steps, the zip, Claude Code-only installs and how to check it worked.
+**Install it once per claude.ai account:** open **Customize > Plugins**, select **Add > Add marketplace**, enter `river-banks/cloud-native-diagrams` (the public copy of this plugin), add **diagrams**, and turn on **Sync automatically**. That reaches chat, Cowork, mobile and every Claude Code home signed in to that account, where it shows as `diagrams@synced`, and every update arrives by itself. If a restricted work account won't add the marketplace, upload the skill zip under **Customize > Skills** instead; it doesn't update itself. [The install guide](https://github.com/river-banks/cloud-native-diagrams#1-install) has the steps, the zip, Claude Code-only installs and how to check it worked.
 
 Then, in any project:
 
