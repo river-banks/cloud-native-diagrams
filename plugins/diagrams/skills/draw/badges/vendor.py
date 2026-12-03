@@ -140,6 +140,11 @@ PROJ = {
     # Microsoft product marks: no Simple Icons entry (removed at Microsoft's request); SVG Logos (CC0) has them
     'microsoft-teams': ('gilbarbara/logos', SVG_LOGOS, 'logos/microsoft-teams.svg', None),
     'vscode': ('gilbarbara/logos', SVG_LOGOS, 'logos/visual-studio-code.svg', None),
+    # Kubernetes Gateway API, tag v1.7.0 (issue #85); its arrowheads are SVG markers, which clean() keeps.
+    # Repo, commit and path on their own lines, as for apicurio ("api" next to a commit hash trips gitleaks)
+    'gateway-api': ('kubernetes-sigs/gateway-api',
+                    'e26d183dbbc1bb782b78addbd26faba03955c152',
+                    'site/static/images/logo/logo.svg', None),
 }
 
 # our glyph name -> Lucide icon name. HAND names are our own drawings and are never replaced.
@@ -269,11 +274,16 @@ def clean(text, prefix, where):
             e.set('style', st); e.set('font-family', "'IBM Plex Sans', Arial, sans-serif")
         if 'style' in e.attrib:
             keep = [d.strip() for d in e.get('style').split(';') if d.strip() and not d.strip().startswith('-inkscape')]
-            if e.tag.split('}')[1] not in ('text', 'tspan'):  # Inkscape writes text settings on every shape
+            tag = e.tag.split('}')[1]
+            if tag not in ('text', 'tspan'):  # Inkscape writes text settings on every shape
+                # but keep arrowheads: a marker-start/mid/end reference, and a marker's overflow:visible (its
+                # head is drawn outside the marker's own box, so without it the arrowhead is clipped away)
                 keep = [d for d in keep if not re.match(r'(font|line-height|text-|letter-|word-|writing-|baseline|direction|'
                                                          r'block-progression|white-space|shape-|isolation|mix-blend|solid-|'
-                                                         r'color-|image-rendering|enable-background|marker|overflow|visibility|'
-                                                         r'display:inline|color:)', d)]
+                                                         r'color-|image-rendering|enable-background|'
+                                                         r'marker(?!-(?:start|mid|end):url)|overflow|visibility|'
+                                                         r'display:inline|color:)', d)
+                        or (tag == 'marker' and re.fullmatch(r'overflow:\s*visible', d))]
             if keep: e.set('style', ';'.join(keep))
             else: del e.attrib['style']
     ET.register_namespace('', SVG_NS)

@@ -261,6 +261,10 @@ RESOLVE_CASES = [
     ('Pub/Sub', 'gcp-pubsub'), ('Pub/Sub + Cloud Run', ['gcp-pubsub', 'gcp-run']), ('Cloud Run + Pub/Sub', ['gcp-run', 'gcp-pubsub']),
     ('Dev cluster', None), ('Users', 'g:users'), ('End users', 'g:end-user'), ('Secrets store', None), ('Amazon SQS', 'sqs'), ('Lambda', 'lambda'), ('Job queue', None), ('Platform admins', 'g:admin'), ('GPU nodes', 'g:gpu'),
     # issue #66: new logos, product names that used to miss, and two badges for two products
+    # issue #85: Kubernetes Gateway API, and Linux used as a router
+    ('Gateway API', 'gateway-api'), ('HTTPRoute', 'gateway-api'), ('Kubernetes Gateway API', 'gateway-api'),
+    ('Envoy Gateway', 'envoy-gateway'), ('Cilium Gateway API', 'cilium'), ('Gateway API on Cilium', 'gateway-api'),
+    ('iptables', 'linux'), ('Linux router', 'linux'),
     ('Hubble', 'hubble'), ('Hubble relay', 'hubble'), ('Hubble UI', 'hubble'), ('Cilium Hubble', 'hubble'), ('Tetragon', 'tetragon'),
     ('TensorBoard', 'tensorboard'), ('Sigstore', 'sigstore'), ('cosign', 'sigstore'), ('Rekor', 'sigstore'), ('Fulcio', 'sigstore'),
     ('cosign sign', 'sigstore'), ('Signed images only', 'sigstore'), ('Debezium', 'debezium'), ('Stakater Reloader', 'reloader'),

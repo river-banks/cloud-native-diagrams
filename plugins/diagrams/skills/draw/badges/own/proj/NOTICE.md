@@ -54,6 +54,13 @@ Added for the tech-stack-v2 test set (issue #66), same process:
   875d71c5a8e4aa90a33f8b3ea15b8945de9cc183 (CC0-1.0). Microsoft Teams and Visual Studio Code are trademarks of Microsoft
   Corporation; use them only to name the product, per Microsoft's trademark guidelines.
 
+Added for issue #85, same process:
+
+- `gateway-api.svg`: https://github.com/kubernetes-sigs/gateway-api, `site/static/images/logo/logo.svg`, tag v1.7.0,
+  commit e26d183dbbc1bb782b78addbd26faba03955c152 (Apache-2.0 repository). Kubernetes Gateway API is a Kubernetes
+  SIG Network project (CNCF); its logo is used under the Linux Foundation trademark usage guidelines
+  (https://www.linuxfoundation.org/trademark-usage/). Its arrowheads are SVG markers, which `badges/vendor.py` keeps.
+
 No badge: BuildKit (no logo), Syft and Grype (Anchore publishes them only as PNG), Infoblox (no public vector mark).
 A badge must be vector and must not be redrawn, so these stay generic glyphs until a vector mark is published.
 
