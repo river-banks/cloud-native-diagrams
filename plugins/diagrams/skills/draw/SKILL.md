@@ -98,7 +98,7 @@ Save it as `<out>/<id>.json`. Start from `SKILL/examples/serverless-web-app.json
 python3 SKILL/build.py preview <out>/<id>.json <out>/<id>.preview.html
 ```
 
-The page draws the user's diagram in every style, each with Download SVG and Download PNG buttons. It is self-contained (fonts and badges inlined). Show it: on the user's own computer, open it (`open`, `xdg-open` or `start ""`); elsewhere, present it as a file they can open, or publish it as a private artifact where the app offers one. If you cannot show HTML, run the export below with `all` instead of a look name and present those PNGs, or present `SKILL/thumbs/six-looks.png`.
+The page draws the user's diagram in every style, each with Download SVG and Download PNG buttons. It is self-contained (fonts and badges inlined). Show it: on the user's own computer, open it (`open`, `xdg-open` or `start ""`); elsewhere, present it as a file they can open, or publish it as a private artifact where the app offers one, with `capabilities: {downloads: true}` (inside claude.ai a download link does nothing, so the buttons save through that capability). If you cannot show HTML, run the export below with `all` instead of a look name and present those PNGs, or present `SKILL/thumbs/six-looks.png`.
 
 The preview shows `clear` first. Use it unless the user named another look. Do not ask which look: draw in Clear and let the user switch by name. If the user asks which look suits a job, `python3 SKILL/build.py styles` says what each one is good for: recommend one.
 
@@ -126,7 +126,7 @@ When the user wants a page, an explainer, a blog post or a wiki page built aroun
 
 1. **Layout**, by the reader's job: Explainer **A Scroll-along** or **B Plate**; Blog **C Long read** or **D Incident review**; Wiki **E Reference** or **F Explorer** (`node SKILL/page.js --list`).
 2. **Look**: Clear (default), Sketch, Blueprint, Isometric, Dark, Infographic.
-3. **Theme**: **Light** (default), **Dark**, or **Auto** (follows the reader's device). Every page has a Light / Dark / Auto toggle and carries both drawings, so page and diagram always switch together.
+3. **Theme**: **Light** (default), **Dark**, or **Auto** (follows the reader's device). Every page has a Light / Dark / Auto toggle and carries both drawings, so page and diagram always switch together. Beside the toggle, every page has a **Download** menu that saves the diagram as PNG (2x, on the page's ground) or SVG (fonts embedded), light or dark, named `<id>.png`, `<id>-dark.png`, `<id>.svg`, `<id>-dark.svg`.
 
 Draw the model first (steps 0 to 3 above). Then, by what the user said:
 
@@ -140,5 +140,5 @@ Write the page's words in `<out>/<id>.page.json` (keys in `SKILL/pages/README.md
 node SKILL/page.js <out>/<id>.json --layout C --look clear --theme auto --content <out>/<id>.page.json --out <out>/<id>.html
 ```
 
-Present the page as a file the user can open, or publish it as a private artifact where the app offers one. Open it before you hand it over: the answer comes first, the step numbers match the drawing, and nothing is squeezed.
+Present the page as a file the user can open, or publish it as a private artifact where the app offers one. **Publish every page with `capabilities: {downloads: true}`**: inside a claude.ai artifact a download link does nothing, so the Download menu saves through that capability (without it the menu says downloads are not switched on). To hand out ready-made export files (from `export.js`) instead of files drawn in the browser, set `window.DG_FILES = {png: {light, dark}, svg: {light, dark}}` (URLs) in the page before its script runs. Open it before you hand it over: the answer comes first, the step numbers match the drawing, and nothing is squeezed.
 

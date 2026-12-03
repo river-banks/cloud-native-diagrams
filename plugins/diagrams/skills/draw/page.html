@@ -45,6 +45,7 @@ p.lede { max-width: 760px; color: var(--muted); margin: 0 0 24px; font-size: 18p
 .chips { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin: 8px 0 16px; }
 .chips button { font: inherit; font-size: 14px; font-weight: 700; padding: 5px 12px; border: 1.5px solid var(--ink); background: var(--paper); color: var(--ink); cursor: pointer; }
 .chips button[aria-pressed="true"] { background: var(--ink); color: var(--paper); }
+.save-say { font-size: 13px; color: var(--muted); }
 .chips input { font: inherit; padding: 6px 10px; border: 1.5px solid var(--ink); background: var(--paper); color: var(--ink); min-width: 220px; }
 .lib h4 { margin: 20px 0 8px; font-size: 14px; text-transform: uppercase; letter-spacing: .08em; color: var(--muted); }
 .lib .set { display: grid; grid-template-columns: repeat(auto-fill, minmax(124px, 1fr)); gap: 8px; }
@@ -66,7 +67,7 @@ p.lede { max-width: 760px; color: var(--muted); margin: 0 0 24px; font-size: 18p
   <div class="tabs" id="tabs" role="group" aria-label="Diagram style"></div>
   <div class="chips"><span id="views" role="group" aria-label="View" style="display:contents"><button type="button" data-v="map">Map</button><button type="button" data-v="sequence">Sequence</button></span></div>
   <figure class="stage" style="margin:0" aria-label="Diagram"><svg id="main" role="img" aria-label="Diagram"></svg></figure>
-  <div class="chips" id="save" role="group" aria-label="Download this style"><button type="button" id="dl-svg">Download SVG</button><button type="button" id="dl-png">Download PNG</button></div>
+  <div class="chips" id="save" role="group" aria-label="Download this style"><button type="button" id="dl-svg">Download SVG</button><button type="button" id="dl-png">Download PNG</button><span class="save-say" id="save-say" aria-live="polite"></span></div>
   <section class="card" id="card" aria-live="polite"></section>
 
   <h2 id="glance">Every style at a glance</h2>
@@ -84,6 +85,7 @@ p.lede { max-width: 760px; color: var(--muted); margin: 0 0 24px; font-size: 18p
   <p class="notes">Badges: AWS Architecture Icons from the AWS asset package (AWS lets you use them in architecture diagrams). Other logos: Simple Icons glyph data (CC0); each logo is still its owner's trademark, so use it only to name the product. Fonts: Excalifont (OFL), IBM Plex, Archivo, Overpass, Hanken Grotesk, JetBrains Mono (OFL).</p>
 </main>
 <script>/*TOGGLE*/</script>
+<script>/*DOWNLOAD*/</script>
 <script>/*ROUGH*/</script>
 <script>/*DATA*/</script>
 <script>/*RENDER*/</script>
@@ -188,7 +190,11 @@ function diagramSVG() {
   c.setAttribute('data-diagrams-version', DIAGRAMS_VERSION);   // which version drew it (export.js stamps the same)
   return `<!-- drawn with diagrams ${DIAGRAMS_VERSION} (river-banks/cloud-native-diagrams) -->\n` + new XMLSerializer().serializeToString(c);
 }
-function save(blob, ext) { const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = `${MODEL.id}${view === 'sequence' && hasSteps(MODEL) ? '-sequence' : ''}-${cur.id}${theme === 'dark' ? '-dark' : ''}.${ext}`; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 1000); }
+// dgSave (pages/_download.js): through the artifact `downloads` capability inside claude.ai, else a download link.
+function save(blob, ext) {
+  const say = m => { document.getElementById('save-say').textContent = m; };
+  dgSave(`${MODEL.id}${view === 'sequence' && hasSteps(MODEL) ? '-sequence' : ''}-${cur.id}${theme === 'dark' ? '-dark' : ''}.${ext}`, blob).then(say, e => say('Could not save: ' + (e.message || e)));
+}
 document.getElementById('dl-svg').onclick = () => save(new Blob([diagramSVG()], { type: 'image/svg+xml' }), 'svg');
 document.getElementById('dl-png').onclick = () => {
   const img = new Image();

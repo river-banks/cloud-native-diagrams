@@ -452,7 +452,8 @@ def assemble(models, preview=False):
             f'const GLYPHS = {open(path("badges", "glyphs.json")).read()};\n'
             f'const BADGE_DATA = {open(path("badges", "badges.json")).read()};')
     page = open(path('page.html'), encoding='utf-8').read()
-    for k, v in (('/*FONTS*/', css), ('/*TOGGLE*/', open(path('pages', '_toggle.js'), encoding='utf-8').read()), ('/*ROUGH*/', open(path('vendor', 'rough-4.6.6.js')).read()),
+    for k, v in (('/*FONTS*/', css), ('/*TOGGLE*/', open(path('pages', '_toggle.js'), encoding='utf-8').read()), ('/*DOWNLOAD*/', open(path('pages', '_download.js'), encoding='utf-8').read()),
+                 ('/*ROUGH*/', open(path('vendor', 'rough-4.6.6.js')).read()),
                  ('/*DATA*/', data), ('/*RENDER*/', open(path('model.js')).read() + '\n' + open(path('render.js')).read())):
         assert k in page, k
         page = page.replace(k, v)
