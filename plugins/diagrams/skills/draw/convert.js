@@ -36,7 +36,7 @@ function toMermaid(M, opts = {}) {
   };
   const out = ['architecture-beta', `    %% ${M.title}${M.type ? ` (${M.type}` + (M.scope ? `, ${M.scope}` : '') + ')' : ''}${M.updated ? `, updated ${M.updated}` : ''}`];
   if (opts.icons !== 'builtin') out.push('    %% Icons named logos:* need the Iconify "logos" pack registered (mermaid.registerIconPacks); use --icons builtin where it is not.');
-  const depth = z => { let d = 0, p = z; while ((p = DM.parentZone(M, p)) && d < 9) d++; return d; };
+  const depth = z => { let d = 0, p = z; while ((p = DM.parentZone(M, p)) && d < (M.zones || []).length) d++; return d; };
   (M.zones || []).slice().sort((a, b) => depth(a) - depth(b)).forEach(z => {
     const p = DM.parentZone(M, z);
     out.push(`    group ${mid('z_' + z.id)}(${KIND_ICON[z.kind] || 'cloud'})[${atitle(z.t)}]${p ? ` in ${mid('z_' + p.id)}` : ''}`);
@@ -93,8 +93,8 @@ function toDrawio(M, S, B, GLYPHS) {
   const cells = [], abs = {};
   const solid = c => typeof c === 'string' && /^#[0-9a-f]{6}$/i.test(c) ? c : null;
   const bg = solid(S.bg) || '#ffffff', ink = solid(S.ink) || '#111111', sub = solid(S.sub) || '#555555';
-  const depth = z => { let d = 0, p = z; while ((p = DM.parentZone(M, p)) && d < 9) d++; return d; };
-  const colourOf = z => { let p = z, i = 0; while (p && !p.c && i++ < 9) p = DM.parentZone(M, p); return p ? (S.pal[p.c] || {}) : {}; };
+  const depth = z => { let d = 0, p = z; while ((p = DM.parentZone(M, p)) && d < (M.zones || []).length) d++; return d; };
+  const colourOf = z => { let p = z, i = 0; while (p && !p.c && i++ < (M.zones || []).length) p = DM.parentZone(M, p); return p ? (S.pal[p.c] || {}) : {}; };
   const geo = (o, parent) => { const px = parent ? abs[parent].x : 0, py = parent ? abs[parent].y : 0; return `<mxGeometry x="${o.x - px}" y="${o.y - py}" width="${o.w}" height="${o.h}" as="geometry"/>`; };
   const DASH = { vpc: '8 5', cluster: '8 5', subnet: '3 3', namespace: '3 3', vlan: '3 3' };
   M.zones.slice().sort((a, b) => depth(a) - depth(b)).forEach(z => {

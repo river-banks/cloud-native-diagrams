@@ -18,7 +18,8 @@ const SYNC = 'sync the plugin: in claude.ai, Customize > Plugins, open the cloud
 // A synced copy (diagrams@synced), an uploaded skill zip or a vendored copy gets the sync advice instead.
 const CLI_ROUTE = /[\\/](?:marketplaces|cache)[\\/]cloud-native-diagrams[\\/]/;
 const behindAdvice = (dir = __dirname) => CLI_ROUTE.test(dir + path.sep) ? `Behind: run \`${UPDATE}\`` : `Behind: ${SYNC}.`;
-const SEMVER = /^\d+\.\d+\.\d+$/;
+// MAJOR.MINOR.PATCH with no leading zeros (semver.org rule 2), so one version has one spelling: 1.0.0, never 01.0.0.
+const SEMVER = /^(?:0|[1-9]\d*)\.(?:0|[1-9]\d*)\.(?:0|[1-9]\d*)$/;
 
 function installed() {
   try { const v = fs.readFileSync(path.join(__dirname, 'VERSION'), 'utf8').trim(); if (SEMVER.test(v)) return v; } catch (e) { /* not in a built skill */ }
@@ -26,9 +27,10 @@ function installed() {
   return 'unknown';
 }
 
-// -1, 0 or 1 like a sort comparator; anything not semver sorts first.
+// -1, 0 or 1 like a sort comparator; anything not semver sorts first. Numeric, not lexical (1.10.0 > 1.9.0), and in
+// BigInt so a part past 2^53 still compares exactly (INVARIANTS.md V-2; proved in test/smt/prove.py).
 function compare(a, b) {
-  const p = v => SEMVER.test(v) ? v.split('.').map(Number) : [-1, -1, -1];
+  const p = v => SEMVER.test(v) ? v.split('.').map(BigInt) : [-1n, -1n, -1n];
   const x = p(a), y = p(b);
   for (let i = 0; i < 3; i++) if (x[i] !== y[i]) return x[i] < y[i] ? -1 : 1;
   return 0;

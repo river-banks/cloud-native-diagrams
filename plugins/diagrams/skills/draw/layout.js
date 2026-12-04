@@ -71,7 +71,7 @@ async function layout(M0) {
     },
   };
   const parentOf = z => z.in ? zone[z.in] : null;
-  const depth = z => { let d = 0, p = z; while ((p = parentOf(p)) && d < 9) d++; return d; };
+  const depth = z => { let d = 0, p = z; while ((p = parentOf(p)) && d < M.zones.length) d++; return d; };
   // Zones first, parents before children, then boxes into their zones.
   M.zones.slice().sort((a, b) => depth(a) - depth(b)).forEach(z => {
     const top = depth(z) ? 40 : (z.inline ? 20 : 58);

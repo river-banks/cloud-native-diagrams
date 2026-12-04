@@ -51,8 +51,18 @@ const Label = {
     const w = t.getComputedTextLength();
     if (!(w > max)) return t;
     const want = size * max / w, fs = Math.max(Label.floor(size), want);
-    if (fs < size) t.setAttribute('font-size', fs.toFixed(2));
-    if (want < fs) t.setAttribute('data-overflow', '1');
+    if (fs < size) t.setAttribute('font-size', (Math.floor(fs * 100) / 100).toFixed(2));   // floored: never wider than max
+    if (want < fs) { t.setAttribute('data-overflow', '1'); return t; }
+    // Real fonts are not exactly linear in size (hinting, kerning): measure again, step down while still too wide,
+    // and mark what still does not fit at the floor, so unmarked text is never wider than its box (INVARIANTS.md C7).
+    for (let i = 0; i < 4; i++) {
+      const now = t.getComputedTextLength(), cur = +(t.getAttribute('font-size') || size);
+      if (!(now > max)) return t;
+      const next = Math.max(Label.floor(size), Math.floor(cur * max / now * 100 - 1) / 100);
+      if (next >= cur) break;
+      t.setAttribute('font-size', next.toFixed(2));
+    }
+    if (t.getComputedTextLength() > max) t.setAttribute('data-overflow', '1');
     return t;
   },
   wrap(t, size, max, lh) {
@@ -312,8 +322,8 @@ function drawDiagram(svg, M0, S, B) {
   }
   // Zones inside zones (a namespace in a cluster in a region) are drawn as boundaries, parents first.
   const parentOf = z => DiagramModel.parentZone(M, z);
-  const depth = z => { let d = 0, p = z; while ((p = parentOf(p)) && d < 9) d++; return d; };
-  const zoneColour = z => { let p = z, i = 0; while (p && !p.c && i++ < 9) p = parentOf(p); return p ? p.c : null; };
+  const depth = z => { let d = 0, p = z; while ((p = parentOf(p)) && d < M.zones.length) d++; return d; };
+  const zoneColour = z => { let p = z, i = 0; while (p && !p.c && i++ < M.zones.length) p = parentOf(p); return p ? p.c : null; };
   const KIND = { cloud: ['cloud', 'solid'], region: ['globe', 'solid'], site: ['building', 'solid'], vpc: ['layers', 'dash'], cluster: ['boxes', 'dash'],
                  subnet: ['port', 'fine'], namespace: ['box', 'fine'], vlan: ['cable', 'fine'], node: ['server', 'solid'] };
   function boundary(z) {
@@ -423,7 +433,7 @@ function drawDiagram(svg, M0, S, B) {
       else el('rect', { x: nd.x, y: nd.y, width: nd.w, height: nd.h, rx: N.r, fill, stroke, 'stroke-width': N.sw }, g);
     }
     const bs = N.bs, lay = nd.lay || 'left';
-    let sub = nd.s.slice();
+    let sub = (nd.s || []).slice();
     if (N.paren && sub.length) { sub[0] = '(' + sub[0]; sub[sub.length - 1] += ')'; }
     const tSize = L('title'), sSize = L('sub'), tH = tSize * 1.25, sH = sSize * 1.3;
     const tint = c.stroke || S.ink;
@@ -529,8 +539,8 @@ function drawDiagram(svg, M0, S, B) {
       return lo.slice(0, -1).concat(hi.slice(0, -1));
     };
     const parentOf = z => DiagramModel.parentZone(F, z);
-    const depthZ = z => { let d = 0, p = z; while ((p = parentOf(p)) && d < 9) d++; return d; };
-    const colourZ = z => { let p = z, i = 0; while (p && !p.c && i++ < 9) p = parentOf(p); return p ? p.c : null; };
+    const depthZ = z => { let d = 0, p = z; while ((p = parentOf(p)) && d < F.zones.length) d++; return d; };
+    const colourZ = z => { let p = z, i = 0; while (p && !p.c && i++ < F.zones.length) p = parentOf(p); return p ? p.c : null; };
     const titles = [];
     // plates, parents first
     F.zones.concat(F.panels || []).slice().sort((a, b) => depthZ(a) - depthZ(b)).forEach(z => {

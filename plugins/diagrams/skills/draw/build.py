@@ -317,6 +317,12 @@ def lint_model(m, lib, glyphs, w):
         if z.get('c') and z['c'] not in COLOURS: errs.append(f'{w}: "{z.get("id")}" colour "{z["c"]}" must be one of {COLOURS}')
     for p in m.get('panels', []):
         if p.get('icon') and p['icon'] not in glyphs: errs.append(f'{w}: panel "{p.get("id")}" uses unknown glyph "{p["icon"]}"')
+    # Ids name one thing each: two boxes (or two zones) with one id draw on top of each other and lines go to either.
+    for what, items in (('node', m.get('nodes', [])), ('zone', m.get('zones', []))):
+        seen = set()
+        for it in items:
+            if it.get('id') in seen: errs.append(f'{w}: two {what}s have the id "{it.get("id")}"; ids must be unique')
+            seen.add(it.get('id'))
     for n in m.get('nodes', []):
         if 's' in n and not (isinstance(n['s'], list) and all(isinstance(x, str) for x in n['s'])):
             errs.append(f'{w}: node "{n.get("id")}" "s" must be a list of lines, for example "s": ["business logic"]')
@@ -591,10 +597,13 @@ def skill_files():
 PLUGIN_JSON = os.path.join(HERE, '..', 'plugins', 'diagrams', '.claude-plugin', 'plugin.json')
 
 
+SEMVER = r'(?:0|[1-9]\d*)\.(?:0|[1-9]\d*)\.(?:0|[1-9]\d*)'   # as version.js: no leading zeros
+
+
 def plugin_version():
     """The one source of the version: plugins/diagrams/.claude-plugin/plugin.json. The skill carries it as VERSION."""
     v = load(PLUGIN_JSON).get('version', '')
-    if not re.fullmatch(r'\d+\.\d+\.\d+', v): sys.exit(f'{PLUGIN_JSON}: version {v!r} is not semver (MAJOR.MINOR.PATCH)')
+    if not re.fullmatch(SEMVER, v): sys.exit(f'{PLUGIN_JSON}: version {v!r} is not semver (MAJOR.MINOR.PATCH)')
     return v
 
 
@@ -602,7 +611,7 @@ def installed_version():
     """The version this copy is: VERSION beside this file in a built skill, else plugin.json in the source checkout."""
     try:
         v = open(path('VERSION'), encoding='utf-8').read().strip()
-        if re.fullmatch(r'\d+\.\d+\.\d+', v): return v
+        if re.fullmatch(SEMVER, v): return v
     except OSError: pass
     return plugin_version() if os.path.exists(PLUGIN_JSON) else 'unknown'
 
