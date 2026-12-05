@@ -7,6 +7,8 @@
 // The version has one source, plugins/diagrams/.claude-plugin/plugin.json. build.py plugin and build.py skill copy
 // it into a VERSION file beside this script; in the source checkout, where there is no VERSION file, it is read
 // from that manifest directly. DIAGRAMS_LATEST=<file> reads the "latest" plugin.json from a file instead (tests).
+//   --help prints this.
+if (require.main === module && process.argv.includes('--help')) { console.log(require('fs').readFileSync(__filename, 'utf8').match(/^(?:\/\/.*\n)+/)[0].replace(/^\/\/ ?/gm, '')); process.exit(0); }
 const fs = require('fs'), path = require('path');
 
 const REPO = 'river-banks/cloud-native-diagrams';

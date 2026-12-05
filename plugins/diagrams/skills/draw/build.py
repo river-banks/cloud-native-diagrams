@@ -541,7 +541,9 @@ SKILL_SKIP_FILES = {'package.json', 'package-lock.json', 'VERSION'}   # the suit
 
 
 def skill_md(name='draw'):
-    """SKILL.md (the one source of the skill) with its frontmatter name set: `draw` in the plugin, `diagrams` in the zip."""
+    """SKILL.md (the one source of the skill) with its frontmatter name set: `draw` in the plugin, `diagrams` in the zip.
+    The same text runs in Claude Code, claude.ai chat, the desktop app and Cowork, so every instruction in it must hold on all
+    of them; scripts/prose-check holds it and the skill's other .md files to their budget."""
     src = open(path('SKILL.md'), encoding='utf-8').read()
     if not re.match(r'---\nname: draw\ndescription: .+\n---\n', src):
         sys.exit('SKILL.md must start with frontmatter: "name: draw" then a one-line "description:"')
@@ -562,6 +564,9 @@ KIND_README_PATHS = [('python3 statechart/stamp.py', 'python3 SKILL/kinds/statec
                      ('[transit](../transit/)', 'transit (a separate explainer kit, not in this skill)'),
                      ('[`diagrams/`](../diagrams/)', 'this skill (`SKILL/`)'),
                      ('](../diagrams/STANDARD.md)', '](../../STANDARD.md)'),
+                     # The example pages by full skill path, so an agent working in the user's folder finds them.
+                     ('`example/blended-skills.html`', '`SKILL/kinds/statechart/example/blended-skills.html`'),
+                     ('`example/field-notes.html`', '`SKILL/kinds/field-notes/example/field-notes.html`'),
                      ('(`scripts/check` runs it on both example pages)', '(the source repo\'s `scripts/check` runs it)')]
 
 
@@ -631,52 +636,22 @@ def build_skill():
 
 
 PLUGIN_OUT = os.path.join(HERE, '..', 'plugins', 'diagrams')
-STYLES_COMMAND = ('---\ndescription: Show the six diagram looks (Clear, Sketch, Blueprint, Isometric, Dark, Infographic) '
-                  'as pictures, with what each is good for, and the brand badge library.\n---\n\n'
-                  'Use the `draw` skill from this plugin and follow its "Just show the styles" part: list the six looks '
-                  'with `build.py styles`, show `picker.html` or `thumbs/six-looks.png` (pictures, not just names), and say '
-                  'that Clear is the default and any diagram can be asked for in another look by name. For kinds, page '
-                  'layouts and mixes as pictures too, point to `/diagrams:gallery`.\n')
+# The commands are routers: each names the one skill file that owns its flow, so no flow is written twice.
+STYLES_COMMAND = ('---\ndescription: Show the diagram looks as pictures, with what each is good for, and the brand badge library.\n---\n\n'
+                  'Use the `draw` skill from this plugin: read its `gallery.md` and follow "The looks".\n')
 
-PAGE_COMMAND = ('---\ndescription: Build a page around a diagram: pick a layout (A Scroll-along, B Plate, C Long read, '
-                'D Incident review, E Reference, F Explorer), a look and a theme (Light, Dark or Auto), or say "show me all" '
-                'to pick from pictures.\nargument-hint: "[layout] [look] [light|dark|auto] | show me all"\n---\n\n'
-                'Use the `draw` skill from this plugin and follow its "Put a diagram on a page" part. The request: $ARGUMENTS\n\n'
-                '- A named combination ("Long read, Blueprint, dark"): build that page directly.\n'
-                '- "Show me all": draw the diagram once, show the six layouts on one sheet (lettered and named), let the user '
-                'pick one, show that layout in the six looks, let the user pick again, then build it.\n'
-                '- Nothing named: show the pictures first (`gallery.html`, or `thumbs/gallery.png` where HTML cannot be shown) '
-                'and ask for a layout letter or a mix by its words ("Plate, Sketch"). If the user would rather you choose, '
-                'recommend a layout and build it in Clear with the Auto theme.\n')
+PAGE_COMMAND = ('---\ndescription: Build a page around a diagram from a layout (A to F), a look and a theme (Light, Dark or Auto), '
+                'or say "show me all" to pick from pictures.\nargument-hint: "[layout] [look] [light|dark|auto] | show me all"\n---\n\n'
+                'Use the `draw` skill from this plugin: draw the model by its SKILL.md steps 1 to 4, then follow its `pages.md`. '
+                'The request: $ARGUMENTS\n')
 
-GALLERY_COMMAND = ('---\ndescription: Browse every kind of diagram (Map, Sequence, Statechart, Field Notes), page layout (A-F), '
-                   'look and mix of them as pictures, each labelled with the words to ask for it, in Light or Dark.\n'
-                   'argument-hint: "[kind | layout | look]"\n---\n\n'
-                   'Use the `draw` skill from this plugin and follow its "Pick by picture" part. The request: $ARGUMENTS\n\n'
-                   '- Show `gallery.html` (open it, present it as a file, or publish it as a private artifact); where HTML '
-                   'cannot be shown, present `thumbs/gallery.png` (or `thumbs/gallery-dark.png` on a dark surface).\n'
-                   '- If the request names a kind, layout or look, point at that section and its mixes.\n'
-                   '- Ask the user to pick by number, letter or the words under a picture ("page, Plate, Sketch"), then '
-                   'draw or build exactly that. Clear is the default look when none is picked.\n')
+GALLERY_COMMAND = ('---\ndescription: Browse every kind of diagram, page layout, look and mix as pictures, each labelled with '
+                   'the words to ask for it.\nargument-hint: "[kind | layout | look]"\n---\n\n'
+                   'Use the `draw` skill from this plugin: read its `gallery.md` and follow "Everything". The request: $ARGUMENTS\n')
 
 VERSION_COMMAND = ('---\ndescription: Say which version of diagrams is installed, the latest published version, and whether '
                    'this copy is behind.\n---\n\n'
-                   'Use the `draw` skill from this plugin. Run `node SKILL/version.js --check` (SKILL is the folder holding '
-                   'the skill\'s SKILL.md) and show its three lines as they are: the installed version, the latest published '
-                   'version (or that it could not be read: offline, or a broken check when a reply came back that is not a version), and "Up to date" or "Behind: ...".\n\n'
-                   '- If it says "Behind: run ..." (a Claude Code install from the cloud-native-diagrams marketplace) and you can '
-                   'run shell commands here, show the update command it prints and ask the '
-                   'user whether to run it; run it only when they say yes (it installs new code from the public repo), then '
-                   'say the new version takes effect in a new session. Where you cannot (claude.ai chat, Cowork), tell the '
-                   'user to sync the plugin (Customize > Plugins) or download the newest skill zip.\n'
-                   '- If it says "Behind: sync the plugin ..." (a synced `diagrams@synced` install, an uploaded skill or a '
-                   'copy), pass that advice on as it is. Do not offer a `claude plugin` command there: that marketplace is '
-                   'not known locally, so the command fails.\n'
-                   '- If node is not available, read `SKILL/VERSION` for the installed version and fetch '
-                   'https://raw.githubusercontent.com/river-banks/cloud-native-diagrams/main/plugins/diagrams/.claude-plugin/plugin.json '
-                   'for the latest; offline, say so.\n'
-                   '- Every SVG this skill exports says which version drew it (`data-diagrams-version` on the root `<svg>` and a '
-                   'first-line comment), and every page carries `<meta name="generator">` and a "Drawn with diagrams X.Y.Z" line.\n')
+                   'Use the `draw` skill from this plugin and run its step 1 (Version) now, showing all three lines it prints.\n')
 
 
 def build_plugin():
@@ -712,4 +687,6 @@ def build_plugin():
 
 if __name__ == '__main__':
     cmd = sys.argv[1] if len(sys.argv) > 1 else 'page'
+    if cmd in ('--help', '-h'):
+        sys.exit(print(__doc__))
     {'badges': build_badges, 'check': check, 'page': build_page, 'preview': preview, 'find': find, 'resolve': resolve_cmd, 'styles': list_styles, 'gallery': build_gallery, 'skill': build_skill, 'plugin': build_plugin}.get(cmd, lambda: sys.exit(__doc__))()

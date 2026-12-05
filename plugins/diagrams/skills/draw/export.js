@@ -5,9 +5,12 @@
 //   add --theme dark to either for the style's dark version (--theme both writes the light files and OUT-dark.svg/.png beside them), and --view sequence for the numbered steps as a sequence diagram;
 //   add --no-header to leave out the title and kicker and crop the empty band, for a page that owns the title (page.js)
 //   node export.js MODEL.json mermaid|sequence|drawio [OUT]   text formats, no browser needed (see convert.js);
-//                                                             drawio takes --style LOOK (default clear) and --theme
+//                                                             drawio takes --style LOOK (default clear) and --theme;
+//                                                             mermaid takes --icons builtin for renderers without the Iconify logos pack (GitHub)
 // Needs python3 and Playwright with Chromium. Exits 1 if text does not fit its box or a badge drew nothing,
 // after still writing the files, so you can look at what went wrong.
+//   --help prints this.
+if (require.main === module && process.argv.includes('--help')) { console.log(require('fs').readFileSync(__filename, 'utf8').match(/^(?:\/\/.*\n)+/)[0].replace(/^\/\/ ?/gm, '')); process.exit(0); }
 const FORMATS = { mermaid: '.mmd', sequence: '.sequence.mmd', drawio: '.drawio' };
 if (FORMATS[process.argv[3]]) {
   const [src, fmt, out, ...rest] = process.argv.slice(2);

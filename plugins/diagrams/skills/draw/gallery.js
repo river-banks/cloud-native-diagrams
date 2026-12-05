@@ -9,6 +9,8 @@
 //
 // Needs python3, Node and Playwright with Chromium. Takes about a minute: 6 looks x 6 layouts x 2 themes of pages.
 // GALLERY_CONCURRENCY sets how many pictures are taken at once (default 4); the output is the same for any value.
+//   --help prints this.
+if (require.main === module && process.argv.includes('--help')) { console.log(require('fs').readFileSync(__filename, 'utf8').match(/^(?:\/\/.*\n)+/)[0].replace(/^\/\/ ?/gm, '')); process.exit(0); }
 const fs = require('fs'), os = require('os'), path = require('path');
 const { execFileSync } = require('child_process');
 const { LAYOUTS, build, drawer, fonts } = require('./page.js');

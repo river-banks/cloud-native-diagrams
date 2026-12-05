@@ -8,7 +8,7 @@
 //                  ground (Blueprint, Dark). Every page also has its own Light / Dark / Auto toggle, and beside it a
 //                  Download menu (PNG or SVG, light or dark; pages/_download.js). Publish the page as an artifact with
 //                  capabilities {downloads: true}, or the menu cannot save inside claude.ai.
-//       --content  the page's words (see pages/README.md); anything left out is written from the model.
+//       --content  the page's words (see pages.md); anything left out is written from the model.
 //       --out      default: MODEL without .json, plus -page.html
 //   node page.js MODEL.json --sheet layouts [--look LOOK] [--out DIR]     six layouts on one sheet, lettered and named
 //   node page.js MODEL.json --sheet looks --layout X [--out DIR]          one layout in the six offered looks
@@ -17,6 +17,8 @@
 //
 // The diagram is drawn once per look, as two twins (light and dark) with no header band, and both are inlined with
 // their ids prefixed per twin, so a theme change only swaps which twin shows. Needs python3, Node and Playwright with Chromium.
+//   --help prints this.
+if (require.main === module && process.argv.includes('--help')) { console.log(require('fs').readFileSync(__filename, 'utf8').match(/^(?:\/\/.*\n)+/)[0].replace(/^\/\/ ?/gm, '')); process.exit(0); }
 const fs = require('fs'), os = require('os'), path = require('path');
 const { execFileSync } = require('child_process');
 const DM = require('./model.js');

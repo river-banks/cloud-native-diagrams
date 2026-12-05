@@ -5,6 +5,8 @@
 //                                                                     draw.io file: zones as containers, boxes with their badges, glued lines
 //   node convert.js badges   OUT.excalidraw [WORD...]                 every badge (or those matching WORD) as an Excalidraw scene to copy from
 // export.js calls these for the same formats. Models without coordinates are laid out first (layout.js).
+//   --help prints this.
+if (require.main === module && process.argv.includes('--help')) { console.log(require('fs').readFileSync(__filename, 'utf8').match(/^(?:\/\/.*\n)+/)[0].replace(/^\/\/ ?/gm, '')); process.exit(0); }
 const fs = require('fs'), path = require('path');
 const DM = require('./model.js');
 const { layout } = require('./layout.js');

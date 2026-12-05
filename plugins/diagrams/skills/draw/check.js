@@ -13,6 +13,8 @@
 // and a line label with no clear spot (it would sit on a box, a zone title or another label; in the
 // isometric style on a block, a standing badge, a plate title or another label), naming what it sits on.
 // With shots/ it also saves a greyscale copy of each style (<example>-<style>-grey.png) to look at.
+//   --help prints this.
+if (require.main === module && process.argv.includes('--help')) { console.log(require('fs').readFileSync(__filename, 'utf8').match(/^(?:\/\/.*\n)+/)[0].replace(/^\/\/ ?/gm, '')); process.exit(0); }
 const { chromium } = require('playwright');
 const path = require('path');
 const DM = require('./model.js');

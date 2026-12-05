@@ -17,6 +17,8 @@
 //   off); a line label rendered under 12 px at a 1024 px window; a table wider than its box at 390 px.
 //   node check-pages.js [OUTDIR]      every layout x every offered look on incident-response, and the six layouts on
 //                                     lab-access and the wide kubernetes-platform drawing; with OUTDIR it keeps the pages
+//   --help prints this.
+if (require.main === module && process.argv.includes('--help')) { console.log(require('fs').readFileSync(__filename, 'utf8').match(/^(?:\/\/.*\n)+/)[0].replace(/^\/\/ ?/gm, '')); process.exit(0); }
 const fs = require('fs'), os = require('os'), path = require('path'), zlib = require('zlib');
 const { LAYOUTS, build, drawer, fonts } = require('./page.js');
 const LOOKS = ['clear', 'sketch', 'blueprint', 'iso', 'dark', 'infographic'];
