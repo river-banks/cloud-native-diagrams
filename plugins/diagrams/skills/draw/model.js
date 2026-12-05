@@ -84,6 +84,7 @@ const DiagramModel = (() => {
     dark: { blue: '#4c8df6', orange: '#f0b443', green: '#3cc6a0', pink: '#e39ac4', sky: '#a6e6ff', vermillion: '#f08a4b', grey: '#9aa4ae' },
   };
   const lum = hex => { const n = parseInt(hex.slice(1), 16); const f = v => { v /= 255; return v <= .03928 ? v / 12.92 : ((v + .055) / 1.055) ** 2.4; }; return .2126 * f(n >> 16) + .7152 * f(n >> 8 & 255) + .0722 * f(n & 255); };
+  const contrast = (a, b) => { const x = lum(a), y = lum(b); return (Math.max(x, y) + .05) / (Math.min(x, y) + .05); };   // WCAG ratio of two #rrggbb
   // A #rgb or #rrggbb background darker than this takes the dark set.
   const isDark = bg => { let h = String(bg || '').trim(); if (/^#[0-9a-f]{3}$/i.test(h)) h = '#' + [...h.slice(1)].map(c => c + c).join(''); return /^#[0-9a-f]{6}$/i.test(h) && lum(h) < .2; };
   const flowHues = bg => FLOW_HUES[isDark(bg) ? 'dark' : 'light'];
@@ -91,6 +92,6 @@ const DiagramModel = (() => {
   // The style id for a look the user named: the id or the display name, any case ("Isometric", "iso", "DARK"). null if none.
   const lookId = (styles, name) => { const k = String(name || '').trim().toLowerCase(); const s = styles.find(s => String(s.id).toLowerCase() === k || String(s.name).toLowerCase() === k); return s ? s.id : null; };
 
-  return { lookId, ends, zoneOf, parentZone, describe, label, lineKind, inBox, sequence, FLOW_HUES, flowHues, isDark };
+  return { lookId, ends, zoneOf, parentZone, describe, label, lineKind, inBox, sequence, FLOW_HUES, flowHues, isDark, lum, contrast };
 })();
 if (typeof module !== 'undefined') module.exports = DiagramModel;

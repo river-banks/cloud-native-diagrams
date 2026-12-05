@@ -10,7 +10,7 @@
 // Needs python3, Node and Playwright with Chromium. Takes about a minute: 6 looks x 6 layouts x 2 themes of pages.
 // GALLERY_CONCURRENCY sets how many pictures are taken at once (default 4); the output is the same for any value.
 //   --help prints this.
-if (require.main === module && process.argv.includes('--help')) { console.log(require('fs').readFileSync(__filename, 'utf8').match(/^(?:\/\/.*\n)+/)[0].replace(/^\/\/ ?/gm, '')); process.exit(0); }
+require('./cli.js').help(module);
 const fs = require('fs'), os = require('os'), path = require('path');
 const { execFileSync } = require('child_process');
 const { LAYOUTS, build, drawer, fonts } = require('./page.js');
@@ -37,11 +37,11 @@ const KINDS = [
 const PICKS = [['B', 'sketch'], ['B', 'clear'], ['C', 'blueprint'], ['D', 'dark'], ['E', 'infographic'], ['F', 'iso'],
   ['A', 'sketch'], ['C', 'clear'], ['map', 'sketch'], ['sequence', 'blueprint']];
 
-const esc = t => String(t == null ? '' : t).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
+const { esc } = require('./cli.js');
 
 async function main() {
   const argv = process.argv.slice(2);
-  const opt = (k, d) => { const i = argv.indexOf('--' + k); return i >= 0 ? argv.splice(i, 2)[1] : d; };
+  const opt = (k, d) => require('./cli.js').opt(argv, k, d);
   const src = path.resolve(opt('model', path.join(__dirname, 'examples', 'incident-response.json')));
   const out = path.resolve(opt('out', __dirname));
   const kindPage = k => k.page.map(p => path.join(__dirname, p)).find(p => fs.existsSync(p));

@@ -14,7 +14,7 @@
 // isometric style on a block, a standing badge, a plate title or another label), naming what it sits on.
 // With shots/ it also saves a greyscale copy of each style (<example>-<style>-grey.png) to look at.
 //   --help prints this.
-if (require.main === module && process.argv.includes('--help')) { console.log(require('fs').readFileSync(__filename, 'utf8').match(/^(?:\/\/.*\n)+/)[0].replace(/^\/\/ ?/gm, '')); process.exit(0); }
+require('./cli.js').help(module);
 const { chromium } = require('playwright');
 const path = require('path');
 const DM = require('./model.js');
@@ -44,8 +44,7 @@ const DM = require('./model.js');
   }
   const { styles, examples } = await page.evaluate(only => ({ styles: STYLES.map(s => s.id).filter(s => !only || s === only), examples: EXAMPLES.map(m => m.id) }), onlyStyle);
   // Contrast, from the style tokens (WCAG 2.2: 4.5:1 for text, 3:1 for lines and shapes that carry meaning).
-  const lum = hex => { const n = parseInt(hex.slice(1), 16); const f = v => { v /= 255; return v <= .03928 ? v / 12.92 : ((v + .055) / 1.055) ** 2.4; }; return .2126 * f(n >> 16) + .7152 * f(n >> 8 & 255) + .0722 * f(n & 255); };
-  const cr = (a, b) => { const x = lum(a), y = lum(b); return (Math.max(x, y) + .05) / (Math.min(x, y) + .05); };
+  const lum = DM.lum, cr = DM.contrast;
   const allStyles = await page.evaluate(() => STYLES.flatMap(s => [s, Object.assign(themeStyle(s, 'dark'), { id: s.id + ' (dark)' })]));
   for (const S of allStyles) {
     const solid = c => typeof c === 'string' && /^#[0-9a-f]{6}$/i.test(c);

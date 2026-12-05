@@ -128,7 +128,7 @@ function drawDiagram(svg, M0, S, B) {
   // Every style shows the main path: styles without their own "hot" draw it thicker in the line colour.
   if (!E.hot) E.hot = { c: E.c, sw: +(E.sw * 1.9).toFixed(2) };
   const pal = c => S.pal[c] || {};
-  const lum = hex => { const n = parseInt(hex.slice(1), 16); const f = v => { v /= 255; return v <= .03928 ? v / 12.92 : ((v + .055) / 1.055) ** 2.4; }; return .2126 * f(n >> 16) + .7152 * f(n >> 8 & 255) + .0722 * f(n & 255); };
+  const lum = DiagramModel.lum;
   // Flows (the standard, STANDARD.md): when colour on lines means one thing, such as which door or which kind of
   // traffic, the model names its flows ("flows": {"api": {"t": "Kubernetes API", "c": "blue"}}) and each edge says "f": "api".
   // The hues live in model.js (Okabe-Ito, with lighter twins for dark pages). Every style draws them.
@@ -278,6 +278,24 @@ function drawDiagram(svg, M0, S, B) {
     text(20, 40, M.kicker, { size: 13, kind: 'kicker', weight: 600, fill: S.sub, upper: 1, ls: 1.6, font: S.subFont });
     text(20, 76, T.upper ? M.title.toUpperCase() : M.title, { size: T.size, kind: 'heading', weight: T.weight });
   }
+
+  /* ---- shared by both bodies: box overlap, an edge label's lines, its segments longest first, and the cheapest spot */
+  const hit = (a, b) => a[0] < b[0] + b[2] && b[0] < a[0] + a[2] && a[1] < b[1] + b[3] && b[1] < a[1] + a[3];
+  const lineTexts = (lines, g) => lines.map((ln, k) => text(0, 0, ln, { size: L(k ? 'lineSub' : 'line'), kind: k ? 'lineSub' : 'line', weight: k ? 400 : 600, fill: k ? S.sub : S.ink, font: S.subFont, anchor: 'middle' }, g));
+  const longest = e => e.pts.slice(1).map((p, j) => [j + 1, Math.hypot(p[0] - e.pts[j][0], p[1] - e.pts[j][1])]).sort((a, b) => b[1] - a[1]);
+  const FRACS = [.5, .3, .7, .15, .85];
+  // cost(box, why) adds to the base cost (candidate order, then 1e5 off the picture); the cheapest [x, y, w, h] wins
+  const cheapest = (cands, w, h, pad, cost) => {
+    let best = null, bestCost = Infinity, bestWhy = [];
+    cands.forEach((c, k) => {
+      const box = [c[0] - pad, c[1] - pad, w + 2 * pad, h + 2 * pad], why = new Set();
+      let n = k * .01;
+      if (c[0] < 4 || c[1] < 4 || c[0] + w > M.w - 4 || c[1] + h > M.h - 4) { n += 1e5; why.add('edge of the picture'); }
+      n += cost(box, why);
+      if (n < bestCost) { bestCost = n; best = [c[0], c[1], w, h]; bestWhy = [...why]; }
+    });
+    return [best, bestWhy];
+  };
 
   if (ISO) drawIso(); else {
   /* ---- zones and panels */
@@ -480,7 +498,6 @@ function drawDiagram(svg, M0, S, B) {
 
   /* ---- edge labels: l: ["HTTPS 443", "what moves"], beside the longest clear segment, never on a line or a box */
   const lg = el('g', { class: 'edge-labels' });
-  const hit = (a, b) => a[0] < b[0] + b[2] && b[0] < a[0] + a[2] && a[1] < b[1] + b[3] && b[1] < a[1] + a[3];
   const segs = [];
   M.edges.forEach((e, i) => e.pts.forEach((p, j) => { if (j) { const q = e.pts[j - 1]; segs.push([Math.min(p[0], q[0]) - 1, Math.min(p[1], q[1]) - 1, Math.abs(p[0] - q[0]) + 2, Math.abs(p[1] - q[1]) + 2, i]); } }));
   M.edges.forEach((e, ei) => {
@@ -490,23 +507,19 @@ function drawDiagram(svg, M0, S, B) {
     const g = el('g', { class: 'edge-label', 'data-i': ei, 'data-f': e.f || null }, lg);
     const bg = el('rect', { rx: 3, fill: S.bg, 'fill-opacity': .94 }, g);
     // STANDARD rule 8: text is at least 12 px at the drawn size.
-    const ts = lines.map((ln, k) => text(0, 0, ln, { size: L(k ? 'lineSub' : 'line'), kind: k ? 'lineSub' : 'line', weight: k ? 400 : 600, fill: k ? S.sub : S.ink, font: S.subFont, anchor: 'middle' }, g));
+    const ts = lineTexts(lines, g);
     const w = Math.max(...ts.map(t => t.getComputedTextLength())) + 10, h = lines.length * 15 + 5;
     const cands = [];
-    const order = e.pts.slice(1).map((p, j) => [j + 1, Math.hypot(p[0] - e.pts[j][0], p[1] - e.pts[j][1])]).sort((a, b) => b[1] - a[1]);
-    order.forEach(([j, len]) => {
+    longest(e).forEach(([j]) => {
       const [a, b] = [e.pts[j - 1], e.pts[j]];
-      [.5, .3, .7, .15, .85].forEach(f => {
+      FRACS.forEach(f => {
         const mx = a[0] + (b[0] - a[0]) * f, my = a[1] + (b[1] - a[1]) * f;
         if (a[1] === b[1]) { cands.push([mx - w / 2, my - h - 5]); cands.push([mx - w / 2, my + 5]); }
         else { cands.push([mx + 7, my - h / 2]); cands.push([mx - w - 7, my - h / 2]); }
       });
     });
-    let best = null, bestCost = Infinity, bestWhy = [];
-    cands.forEach((c, k) => {
-      const box = [c[0], c[1], w, h], why = new Set();
-      let cost = k * .01;
-      if (c[0] < 4 || c[1] < 4 || c[0] + w > M.w - 4 || c[1] + h > M.h - 4) { cost += 1e5; why.add('edge of the picture'); }
+    const [best, bestWhy] = cheapest(cands, w, h, 0, (box, why) => {
+      let cost = 0;
       M.nodes.forEach(n => { if (hit(box, [n.x - 2, n.y - 2, n.w + 4, n.h + 4])) { cost += 1000; why.add('a box'); } });
       M.zones.concat(M.panels).forEach(z => {
         if (hit(box, [z.x, z.y, z.w, depth(z) ? 28 : 44])) { cost += 1000; why.add('a zone title'); }   // never over a zone title
@@ -514,7 +527,7 @@ function drawDiagram(svg, M0, S, B) {
       });
       taken.forEach(t => { if (hit(box, t)) { cost += 1000; why.add('another label'); } });
       segs.forEach(sg => { if (hit(box, sg)) cost += sg[4] === ei ? 500 : 30; });
-      if (cost < bestCost) { bestCost = cost; best = box; bestWhy = [...why]; }
+      return cost;
     });
     const [bx, by] = best;
     bg.setAttribute('x', bx); bg.setAttribute('y', by); bg.setAttribute('width', w); bg.setAttribute('height', h);
@@ -632,7 +645,6 @@ function drawDiagram(svg, M0, S, B) {
         return a0 < b1 && b0 < a1;
       });
     };
-    const hit = (a, b) => a[0] < b[0] + b[2] && b[0] < a[0] + a[2] && a[1] < b[1] + b[3] && b[1] < a[1] + a[3];
     const boxOf = e => { const r = e.getBBox(); return [r.x, r.y, r.width, r.height]; };
     const solid = [];   // [what, polygon or null, box or null]
     blocks.forEach(b => {
@@ -653,29 +665,26 @@ function drawDiagram(svg, M0, S, B) {
       let g = null, bg = null, ts = [], w = 22, h = 0;
       if (ls.length) {
         g = el('g', { class: 'edge-label', 'data-i': ei, 'data-f': e.f || null }, lg); bg = el('rect', { rx: 3, fill: S.bg, 'fill-opacity': .9 }, g);
-        ts = ls.map((ln, k) => text(0, 0, ln, { size: L(k ? 'lineSub' : 'line'), kind: k ? 'lineSub' : 'line', weight: k ? 400 : 600, fill: k ? S.sub : S.ink, font: S.subFont, anchor: 'middle' }, g));
+        ts = lineTexts(ls, g);
         w = Math.max(...ts.map(t => t.getComputedTextLength())) + 10; h = ls.length * 15 + 4;
       }
       const SH = step ? 26 : 0, H = h + SH;   // a step number stands just above its label
       const cands = [];
-      e.pts.slice(1).map((p, j) => [j + 1, Math.hypot(p[0] - e.pts[j][0], p[1] - e.pts[j][1])]).sort((a, b) => b[1] - a[1]).forEach(([j]) => {
+      longest(e).forEach(([j]) => {
         const [a, b] = [e.pts[j - 1], e.pts[j]];
-        [.5, .3, .7, .15, .85].forEach(f => {
+        FRACS.forEach(f => {
           const [mx, my] = P(a[0] + (b[0] - a[0]) * f, a[1] + (b[1] - a[1]) * f);
           // above, below, right, left, then the four corners (projected lines run diagonally), then on the line
           cands.push([mx - w / 2, my - H - 6], [mx - w / 2, my + 6], [mx + 8, my - H / 2], [mx - w - 8, my - H / 2],
             [mx + 4, my + 4], [mx - w - 4, my - H - 4], [mx + 4, my - H - 4], [mx - w - 4, my + 4], [mx - w / 2, my - H / 2]);
         });
       });
-      let best = null, bestCost = Infinity, bestWhy = [];
-      cands.forEach((c, k) => {
-        const box = [c[0] - 2, c[1] - 2, w + 4, H + 4], why = new Set();
-        let cost = k * .01;
-        if (c[0] < 4 || c[1] < 4 || c[0] + w > M.w - 4 || c[1] + H > M.h - 4) { cost += 1e5; why.add('edge of the picture'); }
+      const [best, bestWhy] = cheapest(cands, w, H, 2, (box, why) => {
+        let cost = 0;
         solid.forEach(([what, poly, r]) => { if (poly ? hitPoly(box, poly) : hit(box, r)) { cost += 1000; why.add(what); } });
         taken.forEach(t => { if (hit(box, t)) { cost += 1000; why.add('another label'); } });
         lines.forEach((q, li) => q.forEach((p, j) => { if (j && hitPoly(box, [q[j - 1], p])) cost += li === ei ? 60 : 15; }));
-        if (cost < bestCost) { bestCost = cost; best = [c[0], c[1], w, H]; bestWhy = [...why]; }
+        return cost;
       });
       const [bx, by] = best;
       if (step) stepMark(bx + w / 2, by + 11, e.step, lg);

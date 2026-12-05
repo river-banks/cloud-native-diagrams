@@ -668,12 +668,10 @@ def build_plugin():
     skill = os.path.join(out, 'skills', 'draw')
     os.makedirs(skill)
     os.makedirs(os.path.join(out, 'commands'))
-    with open(os.path.join(out, 'commands', 'styles.md'), 'w', encoding='utf-8', newline='\n') as f: f.write(STYLES_COMMAND)
-    with open(os.path.join(out, 'commands', 'page.md'), 'w', encoding='utf-8', newline='\n') as f: f.write(PAGE_COMMAND)
-    with open(os.path.join(out, 'commands', 'gallery.md'), 'w', encoding='utf-8', newline='\n') as f: f.write(GALLERY_COMMAND)
-    with open(os.path.join(out, 'commands', 'version.md'), 'w', encoding='utf-8', newline='\n') as f: f.write(VERSION_COMMAND)
-    with open(os.path.join(skill, 'SKILL.md'), 'w', encoding='utf-8', newline='\n') as f: f.write(skill_md())
-    with open(os.path.join(skill, 'VERSION'), 'w', encoding='utf-8', newline='\n') as f: f.write(plugin_version() + '\n')
+    for dest, text in [(('commands', 'styles.md'), STYLES_COMMAND), (('commands', 'page.md'), PAGE_COMMAND),
+                       (('commands', 'gallery.md'), GALLERY_COMMAND), (('commands', 'version.md'), VERSION_COMMAND),
+                       (('skills', 'draw', 'SKILL.md'), skill_md()), (('skills', 'draw', 'VERSION'), plugin_version() + '\n')]:
+        with open(os.path.join(out, *dest), 'w', encoding='utf-8', newline='\n') as f: f.write(text)
     n = 0
     for full, rel in skill_files():
         dest = os.path.join(skill, rel)

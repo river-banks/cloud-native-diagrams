@@ -8,7 +8,7 @@
 //   a statechart or Field Notes page whose copy of statechart.css or _toggle.js is stale (statechart/stamp.py).
 //   node check-gallery.js
 //   --help prints this.
-if (require.main === module && process.argv.includes('--help')) { console.log(require('fs').readFileSync(__filename, 'utf8').match(/^(?:\/\/.*\n)+/)[0].replace(/^\/\/ ?/gm, '')); process.exit(0); }
+require('./cli.js').help(module);
 const fs = require('fs'), path = require('path');
 const { execFileSync } = require('child_process');
 const { LAYOUTS } = require('./page.js');

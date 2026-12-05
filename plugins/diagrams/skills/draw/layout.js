@@ -6,7 +6,7 @@
 // "free": 1 on an edge keeps it out of the layering (boxes it joins can then sit side by side); it gets a simple route.
 // Edges with from/to but no pts in a hand-placed model get a simple orthogonal route. Needs Node only (ELK is vendored).
 //   --help prints this.
-if (require.main === module && process.argv.includes('--help')) { console.log(require('fs').readFileSync(__filename, 'utf8').match(/^(?:\/\/.*\n)+/)[0].replace(/^\/\/ ?/gm, '')); process.exit(0); }
+require('./cli.js').help(module);
 const path = require('path');
 
 const needsLayout = M => (M.nodes || []).some(n => n.x === undefined || n.y === undefined);

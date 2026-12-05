@@ -18,7 +18,7 @@
 // The diagram is drawn once per look, as two twins (light and dark) with no header band, and both are inlined with
 // their ids prefixed per twin, so a theme change only swaps which twin shows. Needs python3, Node and Playwright with Chromium.
 //   --help prints this.
-if (require.main === module && process.argv.includes('--help')) { console.log(require('fs').readFileSync(__filename, 'utf8').match(/^(?:\/\/.*\n)+/)[0].replace(/^\/\/ ?/gm, '')); process.exit(0); }
+require('./cli.js').help(module);
 const fs = require('fs'), os = require('os'), path = require('path');
 const { execFileSync } = require('child_process');
 const DM = require('./model.js');
@@ -45,7 +45,7 @@ function layoutOf(x) {
   const k = String(x || 'A').trim().toLowerCase();
   return LAYOUTS.find(l => l.id.toLowerCase() === k || l.key === k || l.name.toLowerCase() === k || `${l.id} ${l.name}`.toLowerCase() === k) || null;
 }
-const esc = t => String(t == null ? '' : t).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
+const { esc } = require('./cli.js');
 const md = t => esc(t).replace(/`([^`]+)`/g, '<code>$1</code>').replace(/\*\*([^*]+)\*\*/g, '<b>$1</b>');
 
 /* ------------------------------------------------------------ drawing the twins */
@@ -230,7 +230,7 @@ function build(layout, tw, M, given, theme, faces) {
 
 async function main() {
   const argv = process.argv.slice(2);
-  const opt = (k, d) => { const i = argv.indexOf('--' + k); return i >= 0 ? argv.splice(i, 2)[1] : d; };
+  const opt = (k, d) => require('./cli.js').opt(argv, k, d);
   if (argv.includes('--list')) {
     LAYOUTS.forEach(l => console.log(`${l.id}  ${l.name.padEnd(16)} ${l.group.padEnd(10)} for readers who need to ${l.job}\n   ${l.blurb}`));
     return;

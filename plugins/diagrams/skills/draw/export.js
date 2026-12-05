@@ -10,7 +10,7 @@
 // Needs python3 and Playwright with Chromium. Exits 1 if text does not fit its box or a badge drew nothing,
 // after still writing the files, so you can look at what went wrong.
 //   --help prints this.
-if (require.main === module && process.argv.includes('--help')) { console.log(require('fs').readFileSync(__filename, 'utf8').match(/^(?:\/\/.*\n)+/)[0].replace(/^\/\/ ?/gm, '')); process.exit(0); }
+require('./cli.js').help(module);
 const FORMATS = { mermaid: '.mmd', sequence: '.sequence.mmd', drawio: '.drawio' };
 if (FORMATS[process.argv[3]]) {
   const [src, fmt, out, ...rest] = process.argv.slice(2);
