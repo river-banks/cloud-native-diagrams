@@ -122,7 +122,9 @@ code{font-family:var(--mono)}
   const first = PAGE.start || (MODEL.nodes.find(n => n.hero) || MODEL.nodes.find(n => n.tag) || MODEL.nodes[0]).id;
   function mode(fit) { ex.classList.toggle('fit', fit); b100.setAttribute('aria-pressed', String(!fit)); bfit.setAttribute('aria-pressed', String(fit)); if (!fit) select((dg.querySelector('.node.sel') || {}).dataset ? dg.querySelector('.node.sel').dataset.id : first, true); }
   b100.addEventListener('click', () => mode(false)); bfit.addEventListener('click', () => mode(true));
+  // Centre the start box once the web fonts are in: they change the layout, so a centre taken before them is off.
   select(first, false); requestAnimationFrame(() => select(first, true));
+  if (document.fonts) document.fonts.ready.then(() => requestAnimationFrame(() => { const s = dg.querySelector('.node.sel'); if (s && !down && !ex.classList.contains('fit')) DG.reveal(dg, canvas, s.dataset.id); }));
 })();
 </script>
 </body>

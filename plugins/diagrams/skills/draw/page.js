@@ -284,12 +284,13 @@ async function main() {
 // Six pages side by side: each is shot at a 1440 px desktop window, then the shots go on one lettered sheet.
 async function contactSheet(browser, cells, base, title, lede) {
   const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'diagram-sheet-'));
-  for (const c of cells) {
+  // The six shots are taken at once, each in its own page.
+  await Promise.all(cells.map(async c => {
     const f = path.join(tmp, c.letter + '.html'); fs.writeFileSync(f, c.html);
     const p = await browser.newPage({ viewport: { width: 1440, height: 1100 } });
     await p.goto('file://' + f); await p.evaluate(() => document.fonts.ready); await p.waitForTimeout(250);
     c.png = (await p.screenshot()).toString('base64'); await p.close();
-  }
+  }));
   const sheet = `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>${esc(title)}</title>
 <style>:root{--bg:#f4f3ef; --ink:#1c1c1a; --muted:#5c5b55; --rule:#d9d7cf; color-scheme:light}
 @media (prefers-color-scheme:dark){:root{--bg:#151513; --ink:#ebeae4; --muted:#a5a39a; --rule:#36352f; color-scheme:dark}}

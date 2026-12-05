@@ -8,6 +8,7 @@
 //       surface that cannot show HTML). DIR defaults to this folder; MODEL to examples/incident-response.json.
 //
 // Needs python3, Node and Playwright with Chromium. Takes about a minute: 6 looks x 6 layouts x 2 themes of pages.
+// GALLERY_CONCURRENCY sets how many pictures are taken at once (default 4); the output is the same for any value.
 const fs = require('fs'), os = require('os'), path = require('path');
 const { execFileSync } = require('child_process');
 const { LAYOUTS, build, drawer, fonts } = require('./page.js');
@@ -52,26 +53,37 @@ async function main() {
   const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'diagram-gallery-'));
   const preview = path.join(tmp, 'preview.html');
   execFileSync('python3', [path.join(__dirname, 'build.py'), 'preview', src, preview], { stdio: ['ignore', 'ignore', 'inherit'] });
-  const shrinker = await browser.newPage();
+  // The screenshots run in a small pool (GALLERY_CONCURRENCY lanes, default 4). Each lane keeps one browser context
+  // per theme (offline, reduced motion) and a page that shrinks its PNGs, instead of a new context per picture.
+  const lanes = Math.max(1, parseInt(process.env.GALLERY_CONCURRENCY, 10) || 4);
+  const lane = () => ({ ctx: {}, shrinker: null });
+  async function context(L, theme) {
+    if (!L.ctx[theme]) {
+      L.ctx[theme] = browser.newContext({ viewport: SHOT, deviceScaleFactor: 1, colorScheme: theme, reducedMotion: 'reduce' })
+        .then(async ctx => { await ctx.route(/^https?:/, r => r.abort()); return ctx; });   // the kind pages link web fonts; draw offline with their fallbacks
+    }
+    return L.ctx[theme];
+  }
   // A full-size PNG in, a THUMB-sized WebP data URI out (one copy per picture; the page reuses it by key).
-  const shrink = png => shrinker.evaluate(async ([b64, W, H]) => {
-    const im = new Image(); im.src = 'data:image/png;base64,' + b64; await im.decode();
-    const cv = document.createElement('canvas'); cv.width = W; cv.height = H;
-    const x = cv.getContext('2d'); x.imageSmoothingQuality = 'high'; x.drawImage(im, 0, 0, W, H);
-    return cv.toDataURL('image/webp', 0.82);
-  }, [png.toString('base64'), THUMB.width, THUMB.height]);
-  async function shoot(file, theme, url) {
-    const ctx = await browser.newContext({ viewport: SHOT, deviceScaleFactor: 1, colorScheme: theme, reducedMotion: 'reduce' });
-    await ctx.route(/^https?:/, r => r.abort());   // the kind pages link web fonts; draw offline with their fallbacks
-    const p = await ctx.newPage();
+  async function shrink(L, png) {
+    L.shrinker = L.shrinker || await browser.newPage();
+    return L.shrinker.evaluate(async ([b64, W, H]) => {
+      const im = new Image(); im.src = 'data:image/png;base64,' + b64; await im.decode();
+      const cv = document.createElement('canvas'); cv.width = W; cv.height = H;
+      const x = cv.getContext('2d'); x.imageSmoothingQuality = 'high'; x.drawImage(im, 0, 0, W, H);
+      return cv.toDataURL('image/webp', 0.82);
+    }, [png.toString('base64'), THUMB.width, THUMB.height]);
+  }
+  async function shoot(L, file, theme) {
+    const p = await (await context(L, theme)).newPage();
     p.on('pageerror', e => errs.push(`${path.basename(file)} ${theme}: ${e.message}`));
-    await p.goto(url || 'file://' + file); await p.evaluate(() => document.fonts.ready); await p.waitForTimeout(300);
+    await p.goto('file://' + file); await p.evaluate(() => document.fonts.ready); await p.waitForTimeout(300);
     const png = await p.screenshot();
-    await ctx.close();
-    return shrink(png);
+    await p.close();
+    return shrink(L, png);
   }
   // A drawing alone (a look, or the sequence view), centred on its own ground in the 16:10 window.
-  async function drawing(look, view, theme) {
+  async function drawing(L, look, view, theme) {
     const p = await browser.newPage({ viewport: { width: 1600, height: 1000 } });
     p.on('pageerror', e => errs.push(`${look} ${view} ${theme}: ${e.message}`));
     await p.goto(`file://${preview}?style=${look}&theme=${theme}&view=${view}`);
@@ -80,26 +92,40 @@ async function main() {
     await p.close();
     const f = path.join(tmp, `${look}-${view}-${theme}.html`);
     fs.writeFileSync(f, `<!doctype html><meta charset="utf-8"><style>html,body{margin:0;height:100%;background:${r.bg}}body{display:grid;place-items:center;padding:28px;box-sizing:border-box}svg{display:block;width:100%;height:100%}</style>${r.svg}`);
-    return shoot(f, theme);
+    return shoot(L, f, theme);
   }
 
   try {
+    // Every picture as a job [key, theme, take], in the order the gallery has always drawn them; img's keys are
+    // made in that order before any job runs, so the page inlines the same pictures in the same order.
+    const jobs = [];
     for (const look of LOOKS) {
       const tw = await D.draw(look);
       for (const theme of THEMES) {
-        (img[`map:${look}`] = img[`map:${look}`] || {})[theme] = await drawing(look, 'map', theme);
-        for (const L of LAYOUTS) {
-          const f = path.join(tmp, `${L.id}-${look}-${theme}.html`);
-          fs.writeFileSync(f, build(L, tw, tw.model, null, theme, await D.fontFaces(fonts(tw, L).set)));
-          (img[`page:${L.id}:${look}`] = img[`page:${L.id}:${look}`] || {})[theme] = await shoot(f, theme);
+        jobs.push([`map:${look}`, theme, L => drawing(L, look, 'map', theme)]);
+        for (const lay of LAYOUTS) {
+          const f = path.join(tmp, `${lay.id}-${look}-${theme}.html`);
+          fs.writeFileSync(f, build(lay, tw, tw.model, null, theme, await D.fontFaces(fonts(tw, lay).set)));
+          jobs.push([`page:${lay.id}:${look}`, theme, L => shoot(L, f, theme)]);
         }
       }
-      process.stderr.write(`gallery: ${look} drawn\n`);
     }
     for (const theme of THEMES) {
-      for (const look of LOOKS) (img[`sequence:${look}`] = img[`sequence:${look}`] || {})[theme] = await drawing(look, 'sequence', theme);
-      for (const k of kinds.filter(k => k.page)) (img[`kind:${k.id}`] = img[`kind:${k.id}`] || {})[theme] = await shoot(kindPage(k), theme);
+      for (const look of LOOKS) jobs.push([`sequence:${look}`, theme, L => drawing(L, look, 'sequence', theme)]);
+      for (const k of kinds.filter(k => k.page)) jobs.push([`kind:${k.id}`, theme, L => shoot(L, kindPage(k), theme)]);
     }
+    for (const [key] of jobs) img[key] = img[key] || {};
+    let next = 0, done = 0;
+    await Promise.all(Array.from({ length: Math.min(lanes, jobs.length) }, async () => {
+      const L = lane();
+      while (next < jobs.length) {
+        const [key, theme, take] = jobs[next++];
+        img[key][theme] = await take(L);
+        if (++done % 20 === 0 || done === jobs.length) process.stderr.write(`gallery: ${done}/${jobs.length} pictures drawn\n`);
+      }
+      for (const c of Object.values(L.ctx)) await (await c).close();
+      if (L.shrinker) await L.shrinker.close();
+    }));
     const styles = fs.readdirSync(path.join(__dirname, 'styles')).filter(f => f.endsWith('.json')).map(f => JSON.parse(fs.readFileSync(path.join(__dirname, 'styles', f), 'utf8')));
     const model = (await D.draw('clear')).model;
     const html = page({ model, styles, img, kinds });

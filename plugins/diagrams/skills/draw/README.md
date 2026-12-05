@@ -67,7 +67,7 @@ diagrams/
   page.html               the picker template
   picker.html             built page, committed
   build.py                build and lint; also styles, find, resolve (auto badges) and preview for the plugin
-  check.js                renders every style x every example and fails on problems; --thumbs rewrites thumbs/
+  check.js                renders every style x every example and fails on problems; --thumbs rewrites thumbs/ (--thumbs-only skips the checks)
   export.js               saves one model in one style as SVG and PNG, or as Mermaid or draw.io (--no-header for a page)
   gallery.js              draws gallery.html and thumbs/gallery*.png: kinds, layouts, looks and mixes, light and dark
   gallery.html            built gallery, committed
