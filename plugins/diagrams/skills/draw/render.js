@@ -284,6 +284,36 @@ function drawDiagram(svg, M0, S, B) {
   const lineTexts = (lines, g) => lines.map((ln, k) => text(0, 0, ln, { size: L(k ? 'lineSub' : 'line'), kind: k ? 'lineSub' : 'line', weight: k ? 400 : 600, fill: k ? S.sub : S.ink, font: S.subFont, anchor: 'middle' }, g));
   const longest = e => e.pts.slice(1).map((p, j) => [j + 1, Math.hypot(p[0] - e.pts[j][0], p[1] - e.pts[j][1])]).sort((a, b) => b[1] - a[1]);
   const FRACS = [.5, .3, .7, .15, .85];
+  // the candidate spots for an edge's label: at(cands, x, y, a, b) adds the spots for the point x, y of segment a-b
+  const spots = (e, at) => { const c = []; longest(e).forEach(([j]) => { const [a, b] = [e.pts[j - 1], e.pts[j]]; FRACS.forEach(f => at(c, a[0] + (b[0] - a[0]) * f, a[1] + (b[1] - a[1]) * f, a, b)); }); return c; };
+  // an edge's label group: its backing rect and its lines, before they are placed
+  const edgeLabel = (e, ei, ls, parent, op) => {
+    const g = el('g', { class: 'edge-label', 'data-i': ei, 'data-f': e.f || null }, parent), bg = el('rect', { rx: 3, fill: S.bg, 'fill-opacity': op }, g);
+    const ts = lineTexts(ls, g);
+    return [g, bg, ts, Math.max(...ts.map(t => t.getComputedTextLength())) + 10];
+  };
+  const placeLabel = (g, bg, ts, x, y, w, h, why) => {
+    bg.setAttribute('x', x); bg.setAttribute('y', y); bg.setAttribute('width', w); bg.setAttribute('height', h);
+    ts.forEach((t, k) => Label.move(t, x + w / 2, y + 14 + k * 15));
+    if (why.length) g.setAttribute('data-crowded', why.join(', '));
+  };
+  // an arrowhead's two back corners, L long, for the tip p on a line from q
+  const wings = (p, q, L) => { const a = Math.atan2(p[1] - q[1], p[0] - q[0]); return [[p[0] - L * Math.cos(a - .45), p[1] - L * Math.sin(a - .45)], [p[0] - L * Math.cos(a + .45), p[1] - L * Math.sin(a + .45)]]; };
+  // a box's title and sub-lines stacked downwards from y, centred on cx
+  const stack = (g, cx, y, nd, sub, weight, tMax, sMax, sH) => {
+    const tSize = L('title'), sSize = L('sub'), tH = tSize * 1.25;
+    const tt = text(cx, y, nd.t, { size: tSize, kind: 'title', weight: N.weight || weight, anchor: 'middle' }, g);
+    y += (Label.wrap(tt, tSize, tMax, tH) - 1) * tH;
+    sub.forEach(s => {
+      y += sH;
+      const st = text(cx, y, s, { size: sSize, kind: 'sub', anchor: 'middle', fill: S.sub, font: S.subFont }, g);
+      y += (Label.wrap(st, sSize, sMax, sH) - 1) * sH;
+    });
+  };
+  // Zones inside zones (a namespace in a cluster in a region): the zone tree, the same in both bodies
+  const zoneOf = n => DiagramModel.zoneOf(M, n), parentOf = z => DiagramModel.parentZone(M, z);
+  const depth = z => { let d = 0, p = z; while ((p = parentOf(p)) && d < M.zones.length) d++; return d; };
+  const zoneColour = z => { let p = z, i = 0; while (p && !p.c && i++ < M.zones.length) p = parentOf(p); return p ? p.c : null; };
   // cost(box, why) adds to the base cost (candidate order, then 1e5 off the picture); the cheapest [x, y, w, h] wins
   const cheapest = (cands, w, h, pad, cost) => {
     let best = null, bestCost = Infinity, bestWhy = [];
@@ -299,7 +329,6 @@ function drawDiagram(svg, M0, S, B) {
 
   if (ISO) drawIso(); else {
   /* ---- zones and panels */
-  const zoneOf = n => DiagramModel.zoneOf(M, n);
   const numMark = (cx, cy, n, c) => {
     if (Z.mode === 'tint') { rect(cx - 14, cy - 14, 28, 28, { r: 14, stroke: c.stroke, sw: 1.6, fill: CARD }); text(cx, cy + 6, String(n), { size: 16, kind: 'number', anchor: 'middle', weight: 600 }); }
     else if (Z.mode === 'outline') { el('rect', { x: cx - 12, y: cy - 12, width: 24, height: 24, fill: c.stroke }); text(cx, cy + 5, String(n), { size: 13, kind: 'number', anchor: 'middle', weight: 700, fill: '#fff' }); }
@@ -338,10 +367,7 @@ function drawDiagram(svg, M0, S, B) {
     if (Z.mode === 'outline' && !n && !inline) ox = x + (icon ? 32 : 10);
     text(ox, ty, title, { size: inline ? L('zoneInline') : size, kind: inline ? 'zoneInline' : 'zone', weight, fill: tcol, upper, ls, font, max: inline ? 340 : z.x + z.w - ox - 12 });
   }
-  // Zones inside zones (a namespace in a cluster in a region) are drawn as boundaries, parents first.
-  const parentOf = z => DiagramModel.parentZone(M, z);
-  const depth = z => { let d = 0, p = z; while ((p = parentOf(p)) && d < M.zones.length) d++; return d; };
-  const zoneColour = z => { let p = z, i = 0; while (p && !p.c && i++ < M.zones.length) p = parentOf(p); return p ? p.c : null; };
+  // Nested zones are drawn as boundaries, parents first.
   const KIND = { cloud: ['cloud', 'solid'], region: ['globe', 'solid'], site: ['building', 'solid'], vpc: ['layers', 'dash'], cluster: ['boxes', 'dash'],
                  subnet: ['port', 'fine'], namespace: ['box', 'fine'], vlan: ['cable', 'fine'], node: ['server', 'solid'] };
   function boundary(z) {
@@ -394,8 +420,7 @@ function drawDiagram(svg, M0, S, B) {
     return d + `L${pts.at(-1)[0]} ${pts.at(-1)[1]}`;
   }
   function head(p, q, col, sw, parent) {
-    const a = Math.atan2(p[1] - q[1], p[0] - q[0]), L = (E.head === 'open' ? 10 : 9) * (E.hs || 1), W = .45;
-    const p1 = [p[0] - L * Math.cos(a - W), p[1] - L * Math.sin(a - W)], p2 = [p[0] - L * Math.cos(a + W), p[1] - L * Math.sin(a + W)];
+    const [p1, p2] = wings(p, q, (E.head === 'open' ? 10 : 9) * (E.hs || 1));
     if (E.head === 'open') {
       if (rc) { parent.appendChild(rc.linearPath([p1, p, p2], { seed: seed++, stroke: col, strokeWidth: sw, roughness: .6 })); return; }
       el('path', { d: `M${p1}L${p}L${p2}`, fill: 'none', stroke: col, 'stroke-width': sw, 'stroke-linecap': 'round', 'stroke-linejoin': 'round' }, parent);
@@ -458,14 +483,7 @@ function drawDiagram(svg, M0, S, B) {
     if (lay === 'top') {
       const by = nd.y + 9; const cx = nd.x + nd.w / 2;
       if (nd.b) badges(nd.b, cx - bs / 2, by, bs, N.badge, tint, g);   // inside .node, so a page dims the box and its logo together
-      let y = by + bs + tSize + 4;
-      const tt = text(cx, y, nd.t, { size: tSize, kind: 'title', weight: N.weight || 600, anchor: 'middle' }, g);
-      y += (Label.wrap(tt, tSize, nd.w - 12, tH) - 1) * tH;
-      sub.forEach(s => {
-        y += sH;
-        const st = text(cx, y, s, { size: sSize, kind: 'sub', anchor: 'middle', fill: S.sub, font: S.subFont }, g);
-        y += (Label.wrap(st, sSize, nd.w - 10, sH) - 1) * sH;
-      });
+      stack(g, cx, by + bs + tSize + 4, nd, sub, 600, nd.w - 12, nd.w - 10, sH);
     } else {
       const hasB = !!nd.b;
       const tx = hasB ? nd.x + 14 + bs + 12 : nd.x + nd.w / 2;
@@ -487,9 +505,7 @@ function drawDiagram(svg, M0, S, B) {
   /* ---- numbered steps on arrows (reference-architecture convention) */
   const taken = M.labels.map(l => [l.x - (l.t.length * 7.4 + 16) / 2, l.y - 15, l.t.length * 7.4 + 16, 22]);
   if (E.steps) M.edges.filter(e => e.step).forEach(e => {
-    let best = 0, bi = 0;
-    for (let i = 1; i < e.pts.length; i++) { const l = Math.hypot(e.pts[i][0] - e.pts[i - 1][0], e.pts[i][1] - e.pts[i - 1][1]); if (l > best) { best = l; bi = i; } }
-    const [a, b] = [e.pts[bi - 1], e.pts[bi]];
+    const bi = longest(e)[0][0], [a, b] = [e.pts[bi - 1], e.pts[bi]];
     const vertical = a[0] === b[0];
     const cx = (a[0] + b[0]) / 2 + (vertical ? 16 : 0), cy = (a[1] + b[1]) / 2 - (vertical ? 0 : 15);
     stepMark(cx, cy, e.step);
@@ -504,20 +520,9 @@ function drawDiagram(svg, M0, S, B) {
     if (!e.l) return;
     const lines = (Array.isArray(e.l) ? e.l : [e.l]).filter(Boolean);
     if (!lines.length) return;
-    const g = el('g', { class: 'edge-label', 'data-i': ei, 'data-f': e.f || null }, lg);
-    const bg = el('rect', { rx: 3, fill: S.bg, 'fill-opacity': .94 }, g);
     // STANDARD rule 8: text is at least 12 px at the drawn size.
-    const ts = lineTexts(lines, g);
-    const w = Math.max(...ts.map(t => t.getComputedTextLength())) + 10, h = lines.length * 15 + 5;
-    const cands = [];
-    longest(e).forEach(([j]) => {
-      const [a, b] = [e.pts[j - 1], e.pts[j]];
-      FRACS.forEach(f => {
-        const mx = a[0] + (b[0] - a[0]) * f, my = a[1] + (b[1] - a[1]) * f;
-        if (a[1] === b[1]) { cands.push([mx - w / 2, my - h - 5]); cands.push([mx - w / 2, my + 5]); }
-        else { cands.push([mx + 7, my - h / 2]); cands.push([mx - w - 7, my - h / 2]); }
-      });
-    });
+    const [g, bg, ts, w] = edgeLabel(e, ei, lines, lg, .94), h = lines.length * 15 + 5;
+    const cands = spots(e, (c, mx, my, a, b) => a[1] === b[1] ? c.push([mx - w / 2, my - h - 5], [mx - w / 2, my + 5]) : c.push([mx + 7, my - h / 2], [mx - w - 7, my - h / 2]));
     const [best, bestWhy] = cheapest(cands, w, h, 0, (box, why) => {
       let cost = 0;
       M.nodes.forEach(n => { if (hit(box, [n.x - 2, n.y - 2, n.w + 4, n.h + 4])) { cost += 1000; why.add('a box'); } });
@@ -529,10 +534,7 @@ function drawDiagram(svg, M0, S, B) {
       segs.forEach(sg => { if (hit(box, sg)) cost += sg[4] === ei ? 500 : 30; });
       return cost;
     });
-    const [bx, by] = best;
-    bg.setAttribute('x', bx); bg.setAttribute('y', by); bg.setAttribute('width', w); bg.setAttribute('height', h);
-    ts.forEach((t, k) => { t.setAttribute('x', bx + w / 2); t.setAttribute('y', by + 14 + k * 15); });
-    if (bestWhy.length) g.setAttribute('data-crowded', bestWhy.join(', '));
+    placeLabel(g, bg, ts, best[0], best[1], w, h, bestWhy);
     taken.push(best);
   });
 
@@ -551,13 +553,10 @@ function drawDiagram(svg, M0, S, B) {
       s.slice().reverse().forEach(p => { while (hi.length > 1 && cr(hi[hi.length - 2], hi[hi.length - 1], p) <= 0) hi.pop(); hi.push(p); });
       return lo.slice(0, -1).concat(hi.slice(0, -1));
     };
-    const parentOf = z => DiagramModel.parentZone(F, z);
-    const depthZ = z => { let d = 0, p = z; while ((p = parentOf(p)) && d < F.zones.length) d++; return d; };
-    const colourZ = z => { let p = z, i = 0; while (p && !p.c && i++ < F.zones.length) p = parentOf(p); return p ? p.c : null; };
     const titles = [];
     // plates, parents first
-    F.zones.concat(F.panels || []).slice().sort((a, b) => depthZ(a) - depthZ(b)).forEach(z => {
-      const c = pal(colourZ(z)), d = depthZ(z), lift = d * 6, stroke = c.stroke || S.sub, fill = c.fill || mix(stroke, .88, '#ffffff');
+    F.zones.concat(F.panels || []).slice().sort((a, b) => depth(a) - depth(b)).forEach(z => {
+      const c = pal(zoneColour(z)), d = depth(z), lift = d * 6, stroke = c.stroke || S.sub, fill = c.fill || mix(stroke, .88, '#ffffff');
       const g = el('g', { class: 'plate', 'data-id': z.id });
       const top = quad(z.x, z.y, z.w, z.h, lift);
       if (!d) {   // a slab: two visible sides under the top
@@ -586,14 +585,14 @@ function drawDiagram(svg, M0, S, B) {
       const dash = ed.dot ? '1 5' : (ed.dash || ed.quiet) ? '6 5' : null;
       el('polyline', { points: pts(q), fill: 'none', stroke: col, 'stroke-width': sw, 'stroke-dasharray': dash, 'stroke-linecap': ed.dot ? 'round' : null, 'stroke-linejoin': 'round' }, eg);
       if ((ed.head || 'end') !== 'none' && !ed.quiet) {
-        const [p, r] = [q[q.length - 1], q[q.length - 2]], a = Math.atan2(p[1] - r[1], p[0] - r[0]), L = 9;
-        el('path', { d: `M${p[0] - L * Math.cos(a - .45)} ${p[1] - L * Math.sin(a - .45)}L${p[0]} ${p[1]}L${p[0] - L * Math.cos(a + .45)} ${p[1] - L * Math.sin(a + .45)}Z`, fill: col }, eg);
+        const p = q.at(-1), [p1, p2] = wings(p, q.at(-2), 9);
+        el('path', { d: `M${p1[0]} ${p1[1]}L${p[0]} ${p[1]}L${p2[0]} ${p2[1]}Z`, fill: col }, eg);
       }
     });
     // blocks, far to near
     const blocks = [];
     F.nodes.slice().sort((a, b) => (a.x + a.w / 2 + a.y + a.h / 2) - (b.x + b.w / 2 + b.y + b.h / 2)).forEach(nd => {
-      const z = DiagramModel.zoneOf(F, nd), c = pal(z && colourZ(z)), lift = z ? depthZ(z) * 6 + 6 : 0;
+      const z = zoneOf(nd), c = pal(z && zoneColour(z)), lift = z ? depth(z) * 6 + 6 : 0;
       const g = el('g', { class: 'node', 'data-id': nd.id });
       // the block stands inside the box's footprint, so the lines that end at the footprint stay visible on the ground
       const ix = Math.min(nd.w * .16, 26), iy = Math.min(nd.h * .16, 26), bx = nd.x + ix, by = nd.y + iy, bw = nd.w - 2 * ix, bh = nd.h - 2 * iy;
@@ -608,15 +607,8 @@ function drawDiagram(svg, M0, S, B) {
       const bs = N.bs, sub = nd.s || [];
       if (nd.b) badges(nd.b, cx - bs / 2, cyT - bs - 4, bs, N.badge, c.stroke || S.ink, g, true);
       const w = (nd.w + nd.h) * IC - 16;
-      const max = Math.max(80, w * .75), tSize = L('title'), sSize = L('sub'), tH = tSize * 1.25, sH = sSize + 3;
-      let y = cyT + 13;
-      const tt = text(cx, y, nd.t, { size: tSize, kind: 'title', weight: N.weight || 700, anchor: 'middle' }, g);
-      y += (Label.wrap(tt, tSize, max, tH) - 1) * tH;
-      sub.slice(0, 2).forEach(t => {
-        y += sH;
-        const st = text(cx, y, t, { size: sSize, kind: 'sub', anchor: 'middle', fill: S.sub, font: S.subFont }, g);
-        y += (Label.wrap(st, sSize, max, sH) - 1) * sH;
-      });
+      const max = Math.max(80, w * .75);
+      stack(g, cx, cyT + 13, nd, sub.slice(0, 2), 700, max, max, L('sub') + 3);
       // status tag, upright and centred above the badge
       const tg = tagOf(nd);
       if (tg) { const tgG = el('g', {}, g); const tw = tagPill(tg, 0, 0, tgG); const ty = cyT - (nd.b ? bs + 4 : 0) - 24; tgG.setAttribute('transform', `translate(${cx - tw / 2} ${ty})`); blk.tag = [cx - tw / 2, ty, tw, 18]; }
@@ -663,22 +655,11 @@ function drawDiagram(svg, M0, S, B) {
       const ls = (Array.isArray(e.l) ? e.l : e.l ? [e.l] : []).filter(Boolean), step = E.steps && e.step;
       if (!ls.length && !step) return;
       let g = null, bg = null, ts = [], w = 22, h = 0;
-      if (ls.length) {
-        g = el('g', { class: 'edge-label', 'data-i': ei, 'data-f': e.f || null }, lg); bg = el('rect', { rx: 3, fill: S.bg, 'fill-opacity': .9 }, g);
-        ts = lineTexts(ls, g);
-        w = Math.max(...ts.map(t => t.getComputedTextLength())) + 10; h = ls.length * 15 + 4;
-      }
+      if (ls.length) { [g, bg, ts, w] = edgeLabel(e, ei, ls, lg, .9); h = ls.length * 15 + 4; }
       const SH = step ? 26 : 0, H = h + SH;   // a step number stands just above its label
-      const cands = [];
-      longest(e).forEach(([j]) => {
-        const [a, b] = [e.pts[j - 1], e.pts[j]];
-        FRACS.forEach(f => {
-          const [mx, my] = P(a[0] + (b[0] - a[0]) * f, a[1] + (b[1] - a[1]) * f);
-          // above, below, right, left, then the four corners (projected lines run diagonally), then on the line
-          cands.push([mx - w / 2, my - H - 6], [mx - w / 2, my + 6], [mx + 8, my - H / 2], [mx - w - 8, my - H / 2],
-            [mx + 4, my + 4], [mx - w - 4, my - H - 4], [mx + 4, my - H - 4], [mx - w - 4, my + 4], [mx - w / 2, my - H / 2]);
-        });
-      });
+      // above, below, right, left, then the four corners (projected lines run diagonally), then on the line
+      const cands = spots(e, (c, x, y) => { const [mx, my] = P(x, y); c.push([mx - w / 2, my - H - 6], [mx - w / 2, my + 6], [mx + 8, my - H / 2], [mx - w - 8, my - H / 2],
+        [mx + 4, my + 4], [mx - w - 4, my - H - 4], [mx + 4, my - H - 4], [mx - w - 4, my + 4], [mx - w / 2, my - H / 2]); });
       const [best, bestWhy] = cheapest(cands, w, H, 2, (box, why) => {
         let cost = 0;
         solid.forEach(([what, poly, r]) => { if (poly ? hitPoly(box, poly) : hit(box, r)) { cost += 1000; why.add(what); } });
@@ -688,11 +669,7 @@ function drawDiagram(svg, M0, S, B) {
       });
       const [bx, by] = best;
       if (step) stepMark(bx + w / 2, by + 11, e.step, lg);
-      if (g) {
-        bg.setAttribute('x', bx); bg.setAttribute('y', by + SH); bg.setAttribute('width', w); bg.setAttribute('height', h);
-        ts.forEach((t, k) => Label.move(t, bx + w / 2, by + SH + 14 + k * 15));
-        if (bestWhy.length) g.setAttribute('data-crowded', bestWhy.join(', '));
-      }
+      if (g) placeLabel(g, bg, ts, bx, by + SH, w, h, bestWhy);
       taken.push(best);
     });
     svg.appendChild(tgAll);   // plate titles stay on top
