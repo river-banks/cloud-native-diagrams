@@ -1,0 +1,546 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "diagrams/styles.schema.json",
+  "title": "A diagrams look (styles/<id>.json)",
+  "description": "Every field a look may set. scripts/style-check validates every styles/*.json against this file and fails on a key it does not list.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "id",
+    "name",
+    "offered",
+    "after",
+    "blurb",
+    "good",
+    "rules",
+    "bg",
+    "font",
+    "ink",
+    "sub",
+    "pal",
+    "zone",
+    "node",
+    "edge",
+    "title",
+    "dark"
+  ],
+  "properties": {
+    "$schema": {
+      "type": "string",
+      "description": "This schema's path, for editors."
+    },
+    "order": {
+      "type": "integer",
+      "description": "Position in the picker and lists."
+    },
+    "id": {
+      "type": "string",
+      "pattern": "^[a-z][a-z0-9-]*$",
+      "description": "The look's id; the file is styles/<id>.json."
+    },
+    "name": {
+      "type": "string",
+      "description": "The name the look is offered and picked by."
+    },
+    "offered": {
+      "type": "boolean",
+      "description": "true: one of the looks offered by name (Clear, the default, must be). false: kept and drawable, but not offered."
+    },
+    "after": {
+      "type": "string",
+      "description": "What the look is modelled on, shown in the picker."
+    },
+    "blurb": {
+      "type": "string",
+      "description": "One-line description, shown in the picker."
+    },
+    "good": {
+      "type": "string",
+      "description": "What the look is good for, shown in the picker and by build.py styles."
+    },
+    "source": {
+      "type": "string",
+      "description": "Where its rules come from, shown in the playbook."
+    },
+    "swatch": {
+      "$ref": "#/$defs/colour",
+      "description": "The colour chip shown beside its name."
+    },
+    "rules": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      },
+      "description": "The look's rules, shown in the picker."
+    },
+    "font": {
+      "type": "string",
+      "description": "Font for names. Must be bundled: vendor/fonts and FONTS in build.py."
+    },
+    "subFont": {
+      "type": "string",
+      "description": "Font for roles (default: font). Must be bundled: vendor/fonts and FONTS in build.py."
+    },
+    "rough": {
+      "type": "object",
+      "description": "Present: hand-drawn with rough.js.",
+      "additionalProperties": false,
+      "properties": {
+        "roughness": {
+          "type": "number",
+          "description": "rough.js roughness."
+        },
+        "bowing": {
+          "type": "number",
+          "description": "rough.js bowing."
+        }
+      }
+    },
+    "iso": {
+      "type": "object",
+      "description": "For zone.mode iso: the whole model is projected (zones become raised plates, boxes blocks, labels stand upright beside their lines).",
+      "additionalProperties": false,
+      "properties": {
+        "k": {
+          "type": "number",
+          "description": "Scale."
+        },
+        "depth": {
+          "type": "number",
+          "description": "Block height."
+        },
+        "plate": {
+          "type": "number",
+          "description": "Slab thickness."
+        }
+      }
+    },
+    "bg": {
+      "$ref": "#/$defs/colour",
+      "description": "Paper colour."
+    },
+    "grid": {
+      "type": "integer",
+      "enum": [
+        0,
+        1
+      ],
+      "description": "1 draws a measuring grid."
+    },
+    "ink": {
+      "$ref": "#/$defs/colour",
+      "description": "Colour of names."
+    },
+    "sub": {
+      "$ref": "#/$defs/colour",
+      "description": "Colour of roles and secondary text."
+    },
+    "card": {
+      "$ref": "#/$defs/colour",
+      "description": "Fill of the Sketch title box and number discs (default white)."
+    },
+    "rule": {
+      "$ref": "#/$defs/colour",
+      "description": "The Transit rule colour (default black)."
+    },
+    "pal": {
+      "$ref": "#/$defs/pal"
+    },
+    "zone": {
+      "$ref": "#/$defs/zone"
+    },
+    "node": {
+      "$ref": "#/$defs/node"
+    },
+    "edge": {
+      "$ref": "#/$defs/edge"
+    },
+    "title": {
+      "$ref": "#/$defs/title"
+    },
+    "dark": {
+      "type": "object",
+      "additionalProperties": false,
+      "description": "The fields to change for a dark page, laid over the style (objects merge). {} for a style that is dark already.",
+      "properties": {
+        "bg": {
+          "$ref": "#/$defs/colour",
+          "description": "Paper colour."
+        },
+        "ink": {
+          "$ref": "#/$defs/colour",
+          "description": "Colour of names."
+        },
+        "sub": {
+          "$ref": "#/$defs/colour",
+          "description": "Colour of roles and secondary text."
+        },
+        "card": {
+          "$ref": "#/$defs/colour",
+          "description": "Fill of the Sketch title box and number discs (default white)."
+        },
+        "rule": {
+          "$ref": "#/$defs/colour",
+          "description": "The Transit rule colour (default black)."
+        },
+        "pal": {
+          "$ref": "#/$defs/pal"
+        },
+        "zone": {
+          "$ref": "#/$defs/zone"
+        },
+        "node": {
+          "$ref": "#/$defs/node"
+        },
+        "edge": {
+          "$ref": "#/$defs/edge"
+        },
+        "title": {
+          "$ref": "#/$defs/title"
+        }
+      }
+    }
+  },
+  "$defs": {
+    "colour": {
+      "type": "string",
+      "pattern": "^#[0-9a-fA-F]{6}$",
+      "description": "A colour as #rrggbb."
+    },
+    "pal": {
+      "type": "object",
+      "description": "Colours per zone colour; zones and panels pick from these five.",
+      "additionalProperties": false,
+      "properties": {
+        "violet": {
+          "$ref": "#/$defs/palEntry"
+        },
+        "blue": {
+          "$ref": "#/$defs/palEntry"
+        },
+        "amber": {
+          "$ref": "#/$defs/palEntry"
+        },
+        "green": {
+          "$ref": "#/$defs/palEntry"
+        },
+        "red": {
+          "$ref": "#/$defs/palEntry"
+        }
+      }
+    },
+    "palEntry": {
+      "type": "object",
+      "description": "One zone colour.",
+      "additionalProperties": false,
+      "properties": {
+        "stroke": {
+          "type": "string",
+          "pattern": "^#[0-9a-fA-F]{6}$",
+          "description": "Zone outline, title and accent colour."
+        },
+        "fill": {
+          "type": "string",
+          "pattern": "^#[0-9a-fA-F]{6}$",
+          "description": "Zone fill."
+        },
+        "hatch": {
+          "type": "string",
+          "pattern": "^#[0-9a-fA-F]{6}$",
+          "description": "Hatch line colour, for looks that hatch their zones."
+        }
+      }
+    },
+    "zone": {
+      "type": "object",
+      "description": "How zones are drawn.",
+      "additionalProperties": false,
+      "properties": {
+        "mode": {
+          "enum": [
+            "tint",
+            "outline",
+            "header",
+            "dash",
+            "rule",
+            "bar",
+            "iso"
+          ],
+          "description": "Zone treatment. A look that needs a new one gets a new mode in render.js and MODES in build.py, never a check of the style id."
+        },
+        "r": {
+          "type": "number",
+          "description": "Corner radius."
+        },
+        "sw": {
+          "type": "number",
+          "description": "Outline width."
+        },
+        "size": {
+          "type": "number",
+          "description": "Zone title size."
+        },
+        "bar": {
+          "type": "number",
+          "description": "Width of the coloured bar, for mode bar."
+        },
+        "fill": {
+          "type": "string",
+          "pattern": "^#[0-9a-fA-F]{6}$",
+          "description": "Zone fill, for modes bar and rule (overrides pal)."
+        },
+        "line": {
+          "type": "string",
+          "pattern": "^#[0-9a-fA-F]{6}$",
+          "description": "Zone outline, for mode bar."
+        }
+      }
+    },
+    "node": {
+      "type": "object",
+      "description": "How boxes are drawn.",
+      "additionalProperties": false,
+      "properties": {
+        "fill": {
+          "oneOf": [
+            {
+              "type": "string",
+              "pattern": "^#[0-9a-fA-F]{6}$"
+            },
+            {
+              "const": "none"
+            }
+          ],
+          "description": "Box fill, or none."
+        },
+        "stroke": {
+          "oneOf": [
+            {
+              "type": "string",
+              "pattern": "^#[0-9a-fA-F]{6}$"
+            },
+            {
+              "const": "none"
+            }
+          ],
+          "description": "Box outline, or none."
+        },
+        "sw": {
+          "type": "number",
+          "description": "Outline width."
+        },
+        "r": {
+          "type": "number",
+          "description": "Corner radius."
+        },
+        "size": {
+          "type": "number",
+          "description": "Name text size."
+        },
+        "subSize": {
+          "type": "number",
+          "description": "Role text size."
+        },
+        "badge": {
+          "enum": [
+            "native",
+            "tile",
+            "disc",
+            "chip"
+          ],
+          "description": "Badge treatment."
+        },
+        "bs": {
+          "type": "number",
+          "description": "Badge size."
+        },
+        "weight": {
+          "type": "integer",
+          "description": "Name font weight."
+        },
+        "shadow": {
+          "type": "integer",
+          "enum": [
+            0,
+            1
+          ],
+          "description": "1 draws a soft drop shadow under each box."
+        },
+        "tone": {
+          "type": "integer",
+          "enum": [
+            0,
+            1
+          ],
+          "description": "1 fills a box with the pal fill of its tone colour when the model gives one."
+        },
+        "tileR": {
+          "type": "number",
+          "description": "Badge tile corner radius (default 22% of the badge size)."
+        },
+        "paren": {
+          "type": "integer",
+          "enum": [
+            0,
+            1
+          ],
+          "description": "1 wraps the role line in brackets."
+        },
+        "glyphTile": {
+          "type": "object",
+          "description": "Tile colours behind glyph badges.",
+          "additionalProperties": false,
+          "properties": {
+            "bg": {
+              "type": "string",
+              "pattern": "^#[0-9a-fA-F]{6}$",
+              "description": "Tile colour."
+            },
+            "fg": {
+              "type": "string",
+              "pattern": "^#[0-9a-fA-F]{6}$",
+              "description": "Glyph colour."
+            }
+          }
+        },
+        "hero": {
+          "type": "object",
+          "description": "The node the model marks hero.",
+          "additionalProperties": false,
+          "properties": {
+            "fill": {
+              "oneOf": [
+                {
+                  "type": "string",
+                  "pattern": "^#[0-9a-fA-F]{6}$"
+                },
+                {
+                  "const": "zone"
+                }
+              ],
+              "description": "Fill, or \"zone\" for the zone colour."
+            },
+            "stroke": {
+              "oneOf": [
+                {
+                  "type": "string",
+                  "pattern": "^#[0-9a-fA-F]{6}$"
+                },
+                {
+                  "const": "zone"
+                }
+              ],
+              "description": "Outline, or \"zone\" for the zone colour."
+            }
+          }
+        }
+      }
+    },
+    "edge": {
+      "type": "object",
+      "description": "How lines are drawn.",
+      "additionalProperties": false,
+      "properties": {
+        "c": {
+          "type": "string",
+          "pattern": "^#[0-9a-fA-F]{6}$",
+          "description": "Line colour."
+        },
+        "sw": {
+          "type": "number",
+          "description": "Line width."
+        },
+        "head": {
+          "enum": [
+            "open",
+            "solid"
+          ],
+          "description": "Arrowhead."
+        },
+        "hs": {
+          "type": "number",
+          "description": "Arrowhead scale (default 1)."
+        },
+        "r": {
+          "type": "number",
+          "description": "Corner radius at bends."
+        },
+        "steps": {
+          "type": "integer",
+          "enum": [
+            0,
+            1
+          ],
+          "description": "1 draws numbered step markers."
+        },
+        "stepFill": {
+          "type": "string",
+          "pattern": "^#[0-9a-fA-F]{6}$",
+          "description": "Step marker disc."
+        },
+        "stepInk": {
+          "type": "string",
+          "pattern": "^#[0-9a-fA-F]{6}$",
+          "description": "Step marker number."
+        },
+        "hot": {
+          "type": "object",
+          "description": "The main path.",
+          "additionalProperties": false,
+          "properties": {
+            "c": {
+              "type": "string",
+              "pattern": "^#[0-9a-fA-F]{6}$",
+              "description": "Colour."
+            },
+            "sw": {
+              "type": "number",
+              "description": "Width."
+            },
+            "under": {
+              "type": "string",
+              "pattern": "^#[0-9a-fA-F]{6}$",
+              "description": "Underlay colour drawn beneath it."
+            },
+            "usw": {
+              "type": "number",
+              "description": "Underlay width."
+            }
+          }
+        }
+      }
+    },
+    "title": {
+      "type": "object",
+      "description": "How the diagram title is drawn.",
+      "additionalProperties": false,
+      "properties": {
+        "mode": {
+          "enum": [
+            "box",
+            "band",
+            "left",
+            "none"
+          ],
+          "description": "Title treatment."
+        },
+        "size": {
+          "type": "number",
+          "description": "Size."
+        },
+        "weight": {
+          "type": "integer",
+          "description": "Font weight."
+        },
+        "upper": {
+          "type": "integer",
+          "enum": [
+            0,
+            1
+          ],
+          "description": "1 sets it in capitals."
+        }
+      }
+    }
+  }
+}

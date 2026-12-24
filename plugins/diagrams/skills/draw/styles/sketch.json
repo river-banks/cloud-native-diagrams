@@ -54,8 +54,7 @@
     "mode": "tint",
     "r": 16,
     "sw": 1.6,
-    "size": 20,
-    "num": "ring"
+    "size": 20
   },
   "node": {
     "fill": "#ffffff",

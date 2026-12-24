@@ -41,4 +41,4 @@ Show it (SKILL.md's **show**; the Download menu needs `capabilities: {downloads:
 
 ## Page rules
 
-`page.js` keeps the diagram at 85% of its drawn size or more (crop or pan, never shrink), drops the diagram's own title band, pairs a dark page with the dark twin and loads at most two font families. What it cannot do for you: draw page diagrams about 1200 to 1400 px wide, number steps as the drawing does, put the answer first, and write captions about what to look at rather than what made the picture.
+`page.js` and its checks hold the size, title band, twin and font rules. Yours: draw page diagrams about 1200 to 1400 px wide, number steps as the drawing does, put the answer first, and write captions about what to look at rather than what made the picture.
