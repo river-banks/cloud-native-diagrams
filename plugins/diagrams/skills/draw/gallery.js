@@ -39,6 +39,20 @@ const PICKS = [['B', 'sketch'], ['B', 'clear'], ['C', 'blueprint'], ['D', 'dark'
 
 const { esc } = require('./cli.js');
 
+// On a busy or small machine Chromium now and then loses a page or its screenshot, not the browser. Take that picture
+// again on fresh pages, twice at most; any other error, or a third loss, still fails.
+const LOST = /Target crashed|Page crashed|Unable to capture screenshot/;
+async function redraw(take, name, reset = () => {}) {
+  for (let tries = 1; ; tries++) {
+    try { return await take(); }
+    catch (e) {
+      if (tries === 3 || !LOST.test(e.message)) throw e;
+      process.stderr.write(`gallery: drawing ${name} again, Chromium lost it: ${e.message.split('\n')[0]}\n`);
+      await reset();
+    }
+  }
+}
+
 async function main() {
   const argv = process.argv.slice(2);
   const opt = (k, d) => require('./cli.js').opt(argv, k, d);
@@ -97,6 +111,12 @@ async function main() {
     return shoot(L, f, theme);
   }
 
+  const steady = (L, take, name) => redraw(() => take(L), name, async () => {
+    for (const c of Object.values(L.ctx)) await c.then(x => x.close()).catch(() => {});
+    if (L.shrinker) await L.shrinker.close().catch(() => {});
+    L.ctx = {}; L.shrinker = null;
+  });
+
   try {
     // Every picture as a job [key, theme, take], in the order the gallery has always drawn them; img's keys are
     // made in that order before any job runs, so the page inlines the same pictures in the same order.
@@ -122,7 +142,7 @@ async function main() {
       const L = lane();
       while (next < jobs.length) {
         const [key, theme, take] = jobs[next++];
-        img[key][theme] = await take(L);
+        img[key][theme] = await steady(L, take, `${key} ${theme}`);
         if (++done % 20 === 0 || done === jobs.length) process.stderr.write(`gallery: ${done}/${jobs.length} pictures drawn\n`);
       }
       for (const c of Object.values(L.ctx)) await (await c).close();
@@ -135,13 +155,13 @@ async function main() {
     const file = path.join(out, 'gallery.html');
     fs.writeFileSync(file, html);
     // The PNG contact sheets: the gallery itself, one per theme, at a desktop width.
-    for (const theme of THEMES) {
+    for (const theme of THEMES) await redraw(async () => {
       const p = await browser.newPage({ viewport: { width: 1500, height: 900 }, deviceScaleFactor: 1, colorScheme: theme });
       p.on('pageerror', e => errs.push(`gallery.html ${theme}: ${e.message}`));
       await p.goto(`file://${file}?theme=${theme}&sheet=1`); await p.waitForTimeout(400);
       await p.screenshot({ path: path.join(out, 'thumbs', theme === 'dark' ? 'gallery-dark.png' : 'gallery.png'), fullPage: true });
       await p.close();
-    }
+    }, `the ${theme} contact sheet`);
     console.log(`${file} (${Math.round(html.length / 1024)} KB), thumbs/gallery.png and thumbs/gallery-dark.png`);
   } finally {
     await browser.close();
@@ -293,4 +313,4 @@ mixes();
 }
 
 if (require.main === module) main().catch(e => { console.error(e.stack || e); process.exit(1); });
-module.exports = { KINDS, PICKS, LOOKS };
+module.exports = { KINDS, PICKS, LOOKS, redraw };
