@@ -189,7 +189,7 @@ function rescope(text, scope, { ids = new Set(), only = false, taken } = {}) {
       if (e < 0) return src.slice(a).trim() || inner ? null : out;
       const head = src.slice(a, e).trim(), c = src[e]; i = e + 1;
       if (c === '}') return inner ? out : null;   // words with no rule are nothing
-      if (c === ';') continue;   // @import, @charset, @layer a;
+      if (c === ';') { if (!only && /^@layer\b/i.test(head)) out += `${head};\n`; continue; }   // @layer a, b; sets which layer wins; not @import or @charset
       if (/^@(media|supports|container|layer)\b/i.test(head)) { const c = /^@(media|supports)/i.test(head); if (c) when.push(head); const body = list(true); if (c) when.pop(); if (body === null) return null; if (body || (!only && /^@layer/i.test(head))) out += `${head}{${body}}\n`; continue; }
       const b = i; for (let d = 1; d;) { const k = to('{}'); if (k < 0) return null; d += src[k] === '{' ? 1 : -1; i = k + 1; }
       const was = src.slice(b, i - 1), body = nested(only ? was : moves(was, own));

@@ -189,11 +189,12 @@ function blocksOf(page, units) {
   const skip = e => SKIP.has(e.name) || cls(e).some(c => c === 'dg-theme' || c === 'dg-version');
   const inline = n => n.text || (INLINE.has(n.name) && !own.has(n) && !skip(n) && n.kids.every(inline)) || (n.name === 'svg' && !own.has(n));
   // A word ends at white space, a <br>, a picture or the edge of a block, not where a tag starts: "guide." is one word with its
-  // "guide" in a link too. Two tags that touch (labels in a row), and a <sup> or <sub>, are words apart; GLUE says that no space stood
-  // there. bits: the pieces of a word, [text node, start, end].
-  const raised = n => up(n.parent, e => e.name === 'sup' || e.name === 'sub'), touch = (a, b) => raised(a) !== raised(b) || (!within(b, a.parent) && !within(a, b.parent));
+  // "guide" in a link too. Where two tags touch (labels in a row, coloured code) the word is cut into pieces that can be marked one by
+  // one, but `glued` pieces are compared as the one word they are. A <sup> or <sub> is a word apart; GLUE says that no space stood there.
+  // bits: the parts of a piece, [text node, start, end].
+  const raised = n => up(n.parent, e => e.name === 'sup' || e.name === 'sub');
   const words = nodes => {
-    const w = []; let run = [], glue = false;
+    const w = [], seams = new Set(); let run = [], glue = false;
     const flush = () => {
       if (!run.length) return;
       const re = up(run[0].parent, e => e.name === 'pre') ? /\n[ \t]*\S*|(?:\t|[ \t]{2,})\S+|\S+/g : /\S+/g;   // in a <pre> the spaces are part of what it says
@@ -202,14 +203,16 @@ function blocksOf(page, units) {
         const bits = [], end = m.index + m[0].length;
         while (off + all[k].length <= m.index) off += all[k++].length;
         for (let j = k, o = off; j < all.length && o < end; o += all[j++].length) { const x = Math.max(m.index, o) - o, y = Math.min(end, o + all[j].length) - o; if (y > x) bits.push([run[j], run[j].start + x, run[j].start + y]); }
-        w.push({ s: (glue && m.index === 0 ? GLUE : '') + bits.map(([, x, y]) => decode(page.html.slice(x, y))).join(''), node: bits[0][0], last: bits.at(-1)[0], start: bits[0][1], end: bits.at(-1)[2], bits });
+        const pieces = []; let said = false;   // said: the piece has more in it than spaces, so the next seam ends it
+        for (const b of bits) { if (!pieces.length || (said && seams.has(b[0]))) { pieces.push([]); said = false; } pieces.at(-1).push(b); said = said || /\S/.test(page.html.slice(b[1], b[2])); }
+        pieces.forEach((l, i) => w.push({ s: (glue && m.index === 0 && !i ? GLUE : '') + l.map(([, x, y]) => decode(page.html.slice(x, y))).join(''), glued: i > 0, node: l[0][0], last: l.at(-1)[0], start: l[0][1], end: l.at(-1)[2], bits: l }));
       }
       run = []; glue = false;
     };
     const go = n => {
       if (n.text) {
         const p = run.at(-1); if (n.raw || n.end === n.start) return;
-        if (p && touch(p, n)) { const g = /\S/.test(page.html[p.end - 1]) && /\S/.test(page.html[n.start]); flush(); glue = g; }
+        if (p && raised(p) !== raised(n)) { const g = /\S/.test(page.html[p.end - 1]) && /\S/.test(page.html[n.start]); flush(); glue = g; } else if (p && !within(n, p.parent) && !within(p, n.parent)) seams.add(n);
         run.push(n); return;
       }
       const apart = skip(n) || !INLINE.has(n.name) || /^(br|img|svg|picture)$/.test(n.name);
@@ -219,7 +222,7 @@ function blocksOf(page, units) {
   };
   const push = (nodes, el, slot) => {
     const w = words(nodes); if (!w.length) return;
-    out.push({ nodes: el ? [el] : nodes, el, slot, words: w.map(x => x.s), at: w, key: w.map(x => x.s).join(' '), start: el ? el.start : nodes[0].start, end: el ? el.end : nodes.at(-1).end, parent: (el || nodes[0]).parent, unit: unitOf(el || nodes[0]) });
+    out.push({ nodes: el ? [el] : nodes, el, slot, words: w.map(x => x.s), at: w, key: joined(w), start: el ? el.start : nodes[0].start, end: el ? el.end : nodes.at(-1).end, parent: (el || nodes[0]).parent, unit: unitOf(el || nodes[0]) });
   };
   // A drawing that stands among words is a hole in the item, cell or paragraph round it: the block is the same with or without it.
   // Its parts are the runs of words between the holes (a row's are its cells), for when the words themselves changed.
@@ -254,8 +257,37 @@ const slotOf = b => { let e = b.el || b.parent; while (e && !SLOT[e.name] && !/^
 function partsOf(page, b) {
   if (b.parts) return b.parts;
   if (!b.el) return [b];
-  const as = (el, slot) => { const at = b.at.filter(w => within(w.node, el)), nodes = [...el.kids]; while (nodes.length && blank(page, nodes[0])) nodes.shift(); while (nodes.length && blank(page, nodes.at(-1))) nodes.pop(); const w = at.map(x => x.s); return at.length ? [{ nodes: slot === 'run' ? nodes : [el], el: slot === 'run' ? null : el, slot, words: w, at, key: w.join(' '), start: slot === 'run' ? nodes[0].start : el.start, end: slot === 'run' ? nodes.at(-1).end : el.end, parent: slot === 'run' ? el : el.parent, unit: b.unit }] : []; };
+  const as = (el, slot) => { const at = b.at.filter(w => within(w.node, el)), nodes = [...el.kids]; while (nodes.length && blank(page, nodes[0])) nodes.shift(); while (nodes.length && blank(page, nodes.at(-1))) nodes.pop(); return at.length ? [{ nodes: slot === 'run' ? nodes : [el], el: slot === 'run' ? null : el, slot, words: at.map(x => x.s), at, key: joined(at), start: slot === 'run' ? nodes[0].start : el.start, end: slot === 'run' ? nodes.at(-1).end : el.end, parent: slot === 'run' ? el : el.parent, unit: b.unit }] : []; };
   return b.slot === 'tr' ? b.el.kids.filter(c => !c.text).flatMap(c => as(c, 'td')) : as(b.el, 'run');
+}
+// What a run of words says, for comparing: a word is whole here however many tags it is cut by.
+const joined = at => at.map((w, i) => (i && !w.glued ? ' ' : '') + w.s).join('');
+// Which words went and which came, as D.words() says it. Whole words are lined up first, so one that is only cut by other tags has not
+// changed; then, between those, their pieces. A space that came or went between two pieces both pages have changes both; spaced: there is one.
+const wholes = new WeakMap();
+function wholeOf(at) {   // each whole word: its text, and where its pieces start and end in `at`
+  if (!wholes.has(at)) { const l = []; at.forEach((w, i) => { if (w.glued && i) { const p = l.at(-1); p.s += w.s; p.end = i + 1; } else l.push({ s: w.s, start: i, end: i + 1 }); }); wholes.set(at, l); }
+  return wholes.get(at);
+}
+function changedWords(a, b) {
+  const wa = wholeOf(a), wb = wholeOf(b), gone = new Set(), fresh = new Set(); let x = 0, y = 0, kept = 0, spaced = false;
+  for (const [i, j] of [...D.lcs(wa.map(w => w.s), wb.map(w => w.s)), [wa.length, wb.length]]) {
+    const x1 = i < wa.length ? wa[i].start : a.length, y1 = j < wb.length ? wb[j].start : b.length;
+    if (x1 > x || y1 > y) {
+      const w = D.words(a.slice(x, x1).map(t => t.s), b.slice(y, y1).map(t => t.s)), out = new Set(w.gone), came = new Set(w.fresh);
+      const ka = [], kb = []; for (let k = x; k < x1; k++) if (out.has(k - x)) gone.add(k); else ka.push(k); for (let k = y; k < y1; k++) if (came.has(k - y)) fresh.add(k); else kb.push(k);
+      kept += ka.length + kb.length;
+      for (let k = 1; k < ka.length; k++) if (ka[k] === ka[k - 1] + 1 && kb[k] === kb[k - 1] + 1 && a[ka[k]].glued !== b[kb[k]].glued) { spaced = true; for (const d of [k - 1, k]) { gone.add(ka[d]); fresh.add(kb[d]); } }
+    }
+    if (i < wa.length) { x = wa[i].end; y = wb[j].end; kept += x - wa[i].start + y - wb[j].start; }
+  }
+  const up = s => [...s].sort((p, q) => p - q), all = a.length + b.length;
+  return { gone: up(gone), fresh: up(fresh), spaced, alike: all ? kept / all : 1 };
+}
+// For two runs of words that say the same: which piece of the second ends where piece i of the first does -> its index, or undefined.
+function mates(a, b) {
+  const ends = at => { let n = 0; return at.map((w, i) => n += (i && !w.glued ? 1 : 0) + w.s.length); }, to = new Map(ends(b).map((e, i) => [e, i]));
+  return ends(a).map(e => to.get(e));
 }
 // Runs of neighbouring words, as [text node, start, end], to wrap in <ins> or <del>.
 function spans(block, idx) {
@@ -336,9 +368,11 @@ async function describe(a, b, findA, findB) {
 const equal = (p, r) => p.print === r.print && [...(p.more || [])].every(([k, v]) => !r.more || !r.more.has(k) || r.more.get(k) === v);
 const unread = (a, b) => [...a.pics, ...b.pics].some(p => p.missing);
 const kindOf = b => b.el && /^(section|article|aside|div|blockquote|details|header|footer|nav)$/.test(b.el.name) && [...walk(b.el)].some(e => e.kids.length) ? 'Section' : b.el && /^(ul|ol|menu|dl|table)$/.test(b.el.name) ? (b.el.name === 'table' ? 'Table' : 'List') : ({ li: 'List item', tr: 'Table row', td: 'Table cell', dd: 'Entry' })[b.slot] || (b.el && /^h[1-6]$/.test(b.el.name) ? 'Heading' : b.el && /caption$/.test(b.el.name) ? 'Caption' : b.el && b.el.name === 'pre' ? 'Code' : 'Paragraph');
+// Words as a reader is shown them. Two labels that touch get a space between them, unless that space is what changed (exact).
+const plainly = s => s.replace(/\u2060/g, ''), LETTER = '[\\p{L}\\p{N}]', ends = new RegExp(LETTER + '$', 'u'), starts = new RegExp('^' + LETTER, 'u');
+const shown = (at, exact) => at.map((w, i) => (!i || (w.glued && (exact || !ends.test(at[i - 1].s) || !starts.test(w.s))) ? '' : ' ') + plainly(w.s)).join(''), say = (at, exact) => cut(shown(at, exact), 80);
 // The changed words, each run of neighbours in its own quotes.
-const quote = (b, idx) => { const runs = []; let last = -2; for (const i of idx) { if (i === last + 1) runs.at(-1).push(b.words[i]); else runs.push([b.words[i]]); last = i; } return runs.slice(0, 3).map(r => `\u201c${say(r)}\u201d`).join(', ') + (runs.length > 3 ? ` and ${runs.length - 3} more.` : runs.length ? '.' : ''); };
-const plainly = s => s.replace(/\u2060/g, ''), say = words => cut(plainly(words.join(' ')), 80);
+const quote = (b, idx, exact) => { const runs = []; let last = -2; for (const i of idx) { if (i === last + 1) runs.at(-1).push(b.at[i]); else runs.push([b.at[i]]); last = i; } return runs.slice(0, 3).map(r => `\u201c${say(r, exact)}\u201d`).join(', ') + (runs.length > 3 ? ` and ${runs.length - 3} more.` : runs.length ? '.' : ''); };
 
 async function diffPages(A, B, findA, findB, notes = {}) {
   const ua = A.units = drawingsOf(A), ub = B.units = drawingsOf(B), ta = blocksOf(A, ua), tb = blocksOf(B, ub), changes = [], used = new Set();
@@ -360,7 +394,8 @@ async function diffPages(A, B, findA, findB, notes = {}) {
     const c = { kind: 'drawing', how: 'changed', a, b, name: await nameOf(b, findB), note: noteFor(b, a) };
     if (changed) Object.assign(c, await describe(a, b, findA, findB)); else Object.assign(c, { items: [], line: '', whole: true, cls: 'look', from: 'picture' });
     const more = [...twin], ca = inA(a).map(t => t.key).join(' '), cb = inB(b).map(t => t.key).join(' ');
-    if (ca !== cb) more.push({ type: 'caption', cls: 'words', text: !cb ? 'The words under it are gone' : ca ? `The words under it now say ${cut(plainly(cb), 160)}, was ${cut(plainly(ca), 160)}` : `New words under it: ${cut(plainly(cb), 160)}` });
+    let [now, old] = [inB(b), inA(a)].map(l => l.map(t => shown(t.at)).join(' ')); if (now === old) [now, old] = [plainly(cb), plainly(ca)];
+    if (ca !== cb) more.push({ type: 'caption', cls: 'words', text: !cb ? 'The words under it are gone' : ca ? `The words under it now say ${cut(now, 160)}, was ${cut(old, 160)}` : `New words under it: ${cut(now, 160)}` });
     if (more.length) { c.line = [c.line, ...twin.map(t => t.text + '.'), ca !== cb && 'The words under it changed.'].filter(Boolean).join(' '); c.whole = c.whole && ca === cb; c.items = [...c.items, ...more]; if (c.cls === 'look' && ca !== cb) c.cls = 'words'; }
     whole.add(a); whole.add(b); changes.push(c);
   }
@@ -377,11 +412,19 @@ async function diffPages(A, B, findA, findB, notes = {}) {
   for (const u of fresh) { whole.add(u); changes.push({ kind: 'drawing', how: 'added', b: u, name: await nameOf(u, findB), note: noteFor(u), items: [], line: 'This drawing is new.', whole: true, cls: 'parts' }); }
 
   // The words outside the changed drawings.
-  const slot = l => l.map(t => ({ key: t.key, words: t.words, slot: slotOf(t) })), xa = [], xb = [], twinB = new Map(), twinA = new Map(), n = { reworded: 0, added: 0, removed: 0 };
+  const slot = l => l.map(t => ({ key: t.key, words: t, slot: slotOf(t) })), xa = [], xb = [], twinB = new Map(), twinA = new Map(), n = { reworded: 0, added: 0, removed: 0 };
   const twins = (a, b) => { xa.push(a); xb.push(b); twinB.set(a, b); twinA.set(b, a); };
   // A block with a drawing in it that lost its partner is whole only when the drawing went, or came, with it.
   const alone = (l, u, b) => b.parts && u.some(v => toB.has(v) || toA.has(v) ? within(v.nodes[0], b.el) : false) ? b.parts.forEach(x => alone(l, u, x)) : l.push(b);
-  const line = (la, lb) => D.blocks(slot(la), slot(lb)).forEach(([i, j]) => {
+  // How alike two blocks are, for pairing them. Words under one drawing are never words under another, reworded. Words under a drawing on
+  // one page only (its caption became a paragraph, say) can be those that stand by it on the other, when at least half of them are the same.
+  const figureOf = e => up(e, p => p.name === 'figure'), by = (t, u, us) => (f => f && f === figureOf(u.parent))(figureOf(t.parent)) || !us.some(v => v !== u && v.start > Math.min(t.start, u.start) && v.end < Math.max(t.end, u.end));
+  const alike = (a, b) => {
+    const s = changedWords(a.at, b.at).alike; if (!a.unit && !b.unit) return s;
+    if (a.unit && b.unit) return toB.get(a.unit) === b.unit ? s : 0;
+    const u = a.unit ? toB.get(a.unit) : toA.get(b.unit); return s >= .5 && u && (a.unit ? by(b, u, ub) : by(a, u, ua)) ? s : 0;
+  };
+  const line = (la, lb) => D.blocks(slot(la), slot(lb), alike).forEach(([i, j]) => {
     const a = i === null ? null : la[i], b = j === null ? null : lb[j];
     if (!b) return alone(xa, ua, a); if (!a) return alone(xb, ub, b);
     // An item on one side and only its words on the other: the words are what changed, not the item.
@@ -395,27 +438,27 @@ async function diffPages(A, B, findA, findB, notes = {}) {
   });
   // A row is one block until a cell of it holds a list or such; the row it was, or became, is then read by its cells too.
   let la = ta.filter(t => !whole.has(t.unit)), lb = tb.filter(t => !whole.has(t.unit));
-  const lone = D.blocks(slot(la), slot(lb)), oddA = lone.filter(p => p[1] === null).map(p => la[p[0]]), oddB = lone.filter(p => p[0] === null).map(p => lb[p[1]]), cell = t => t.slot !== 'tr' && slotOf(t) === 'td';
+  const lone = D.blocks(slot(la), slot(lb), alike), oddA = lone.filter(p => p[1] === null).map(p => la[p[0]]), oddB = lone.filter(p => p[0] === null).map(p => lb[p[1]]), cell = t => t.slot !== 'tr' && slotOf(t) === 'td';
   if (oddB.some(cell)) la = la.flatMap(t => t.slot === 'tr' && oddA.includes(t) ? partsOf(A, t) : [t]);
   if (oddA.some(cell)) lb = lb.flatMap(t => t.slot === 'tr' && oddB.includes(t) ? partsOf(B, t) : [t]);
   line(la, lb);
   const links = (p, t) => t.nodes.flatMap(n => n.text ? [] : [n, ...walk(n)]).filter(e => e.name === 'a' && e.attrs.href).map(e => { const f = local(val(e, 'href'), p.base); return f || val(e, 'href'); }).join('\n');
-  const relinked = [...twinB].filter(([a, b]) => a.key === b.key && links(A, a) !== links(B, b)).map(([, b]) => say(b.words));
+  const relinked = [...twinB].filter(([a, b]) => a.key === b.key && links(A, a) !== links(B, b)).map(([, b]) => say(b.at));
   const same = pairs.filter(([i]) => !whole.has(ua[i])).map(([i, j]) => [ua[i], ub[j]]);
   const names = async f => { const l = []; for (const [a, b] of same) if (f(a, b)) l.push(await nameOf(b, findB)); return l; };
-  relinked.push(...await names((a, b) => links(A, a) !== links(B, b) && !tb.some(t => t.unit === b && relinked.includes(say(t.words)))));
+  relinked.push(...await names((a, b) => links(A, a) !== links(B, b) && !tb.some(t => t.unit === b && relinked.includes(say(t.at)))));
   const realt = await names((a, b) => a.pics.some((p, i) => b.pics[i] && val(p.el, 'alt') !== val(b.pics[i].el, 'alt')));
   for (const [a, b] of twinB) if (a.key !== b.key) {
-    const w = D.words(a.words, b.words); n.reworded++;
-    const old = quote(a, w.gone), now = quote(b, w.fresh);
-    changes.push({ kind: 'text', how: 'changed', slots: [{ a, b, gone: w.gone, fresh: w.fresh }], name: `${kindOf(b)}: ${say(b.words)}`, items: [], cls: 'words', whole: true,
+    const w = changedWords(a.at, b.at); n.reworded++;
+    const old = quote(a, w.gone, w.spaced), now = quote(b, w.fresh, w.spaced);
+    changes.push({ kind: 'text', how: 'changed', slots: [{ a, b, gone: w.gone, fresh: w.fresh }], name: `${kindOf(b)}: ${say(b.at)}`, items: [], cls: 'words', whole: true,
       line: [now && `Added: ${now}`, old && `Removed: ${old}`].filter(Boolean).join(' ') });
   }
   // Which element of the new page an old one is: each kept word and drawing says so of everything it stands in.
   const image = new Map([[A.root, B.root]]), taken = new Set([B.root]), partner = s => s.u ? toB.get(s.u) : twinB.get(s.t);
   const tie = (x, y) => { for (; x && y && x.name === y.name; x = x.parent, y = y.parent) if (!image.has(x) && !taken.has(y)) { image.set(x, y); taken.add(y); } };
-  for (const [a, b] of twinB) { if (a.key === b.key) a.at.forEach((w, i) => tie(w.node.parent, b.at[i].node.parent)); tie(a.el || a.parent, b.el || b.parent); }
-  for (const [a, b] of toB) tie(a.parent, b.parent);
+  for (const [a, b] of twinB) { if (a.key === b.key) mates(a.at, b.at).forEach((j, i) => { if (j !== undefined) tie(a.at[i].node.parent, b.at[j].node.parent); }); tie(a.el || a.parent, b.el || b.parent); }
+  for (const [a, b] of toB) { if (!a.nodes[0].text && !b.nodes[0].text) tie(a.nodes[0], b.nodes[0]); tie(a.parent, b.parent); }
   for (const n of ['html', 'body']) { const x = [...walk(A.root)].find(e => e.name === n), y = [...walk(B.root)].find(e => e.name === n); if (x && y && !image.has(x)) image.set(x, y); }
   const kidsOf = e => e.kids.filter(k => !k.text);
   const imageOf = e => {   // else the one in the same place, where its parent has as many
@@ -462,7 +505,7 @@ async function diffPages(A, B, findA, findB, notes = {}) {
   const part = (g, how) => {
     const k = g.reduce((s, t) => s + (t.count ?? 1), 0), d = swallowed.filter(c => g.some(t => (t.units || []).includes(c.a || c.b))), came = how === 'added'; n[how] += k;
     const text = came ? (k > 1 ? `${D.count(k, 'new block')} of text` : 'New text') : k > 1 ? `${D.count(k, 'block')} of text removed` : 'Text removed';
-    changes.push({ kind: 'text', how, slots: g.map(t => came ? { b: t } : { a: t }), name: k ? `${kindOf(g[0])}: ${say(g[0].words)}` : D.list(d.map(c => c.name)), items: [], cls: d.length ? 'parts' : 'words', whole: true, note: (d.find(c => c.note) || {}).note,
+    changes.push({ kind: 'text', how, slots: g.map(t => came ? { b: t } : { a: t }), name: k ? `${kindOf(g[0])}: ${say(g[0].at)}` : D.list(d.map(c => c.name)), items: [], cls: d.length ? 'parts' : 'words', whole: true, note: (d.find(c => c.note) || {}).note,
       drawings: d.map(c => c.name), line: !k ? `${d.length > 1 ? 'These drawings are' : 'This drawing is'} ${came ? 'new' : 'gone'}.` : `${text}${d.length ? `, with ${D.count(d.length, 'drawing').toLowerCase()}: ${D.list(d.map(c => c.name))}` : ''}.` });
   };
   runs(seqB, twinA).forEach(g => part(g, 'added')); runs(seqA, twinB).forEach(g => part(g, 'removed'));
@@ -479,7 +522,7 @@ async function diffPages(A, B, findA, findB, notes = {}) {
         const old = s.u || s.t, y = partner(s); if (!y || !within(old.parent, P) && !(old.el && within(P, old.el))) continue;
         if (old.start < x.start && old.end > x.start) {   // it stands in this very block: by the word before it
           if (!old.at || old.key !== y.key) continue; const k = old.at.filter(w => w.start < x.start && within(w.node, P)).length, first = old.at.findIndex(w => within(w.node, P));
-          if (k) { const w = y.at[first + k - 1], c = child(w.last, to); if (c) at = c.text ? w.end : c.end; } continue;
+          if (k) { const w = y.at[mates(old.at, y.at)[first + k - 1]], c = w && child(w.last, to); if (c) at = c.text ? w.end : c.end; } continue;
         }
         if (y.el === to && !old.el && y.at.length) {   // bare words beside what went: they are all of the item now
           const before = old.start < x.start, w = before ? y.at.at(-1) : y.at[0], c = child(before ? w.last : w.node, to); if (!c) continue;

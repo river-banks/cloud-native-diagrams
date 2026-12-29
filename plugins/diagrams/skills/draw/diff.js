@@ -287,7 +287,9 @@ function sentence(items) {
   say('arrow-', () => 'One arrow gone', xs => `${count(xs.length, 'arrow')} gone`);
   say('arrow+', () => 'One arrow added', xs => `${count(xs.length, 'arrow')} added`);
   say('turned', plain, xs => `${count(xs.length, 'arrow')} turned round`);
-  say('tag', plain, xs => `The status changed on ${names(xs.map(x => x.name))}`);
+  // One box can have two of these (a new tag, and now planned): it is named once, and alone its own sentences say it.
+  const tagged = [...new Set(of('tag').map(x => x.name))];
+  if (tagged.length === 1) out.push(...new Set(of('tag').map(plain))); else if (tagged.length) out.push(`The status changed on ${names(tagged)}`);
   say('logo', plain, xs => `The logos changed on ${names(xs.map(x => x.name))}`);
   say('step', plain, xs => `The step numbers changed on ${count(xs.length, 'arrow').toLowerCase()}`);
   say('sub', plain, xs => `The lines under ${names(xs.map(x => x.name))} changed`);
@@ -352,14 +354,14 @@ function words(a, b) {
 }
 
 // blocks(old, new), each [{ key: the text, slot: what it can swap with (li, tr, td, dd, any), words }]: exact matches first, then, between
-// them, a pair with at least 40% of its words in common (or the only one on each side with 25%) -> [[i | null, j | null]] in the new order.
-function blocks(a, b) {
+// them, a pair with at least 40% of its words in common, as `alike` counts it (or the only one on each side with 25%) -> [[i | null, j | null]] in the new order.
+function blocks(a, b, alike = (x, y) => words(x, y).alike) {
   const exact = lcs(a.map(x => x.slot + '\0' + x.key), b.map(x => x.slot + '\0' + x.key)), out = [];
   const gap = (i0, i1, j0, j1) => {
     let i = i0;
     for (let j = j0; j < j1; j++) {
       let best = -1, score = i1 - i0 === 1 && j1 - j0 === 1 ? .25 : .4;
-      for (let k = i; k < Math.min(i1, i + 40); k++) if (a[k].slot === b[j].slot) { const s = words(a[k].words, b[j].words).alike; if (s >= score && s > (best < 0 ? 0 : score)) { best = k; score = s; } }
+      for (let k = i; k < Math.min(i1, i + 40); k++) if (a[k].slot === b[j].slot) { const s = alike(a[k].words, b[j].words); if (s >= score && s > (best < 0 ? 0 : score)) { best = k; score = s; } }
       if (best < 0) { out.push([null, j]); continue; }
       for (; i < best; i++) out.push([i, null]);
       out.push([i++, j]);
