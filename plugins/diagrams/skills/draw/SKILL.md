@@ -29,6 +29,7 @@ You write a diagram once as a **model** (JSON) and export it in a **look**. Each
 ## Other requests
 
 - **A page** (an explainer, blog post or wiki page around a diagram, `/diagrams:page`): steps 1 to 4, then `SKILL/pages.md`.
+- **What changed** between two versions of a page (`/diagrams:compare`): that section of `SKILL/pages.md`.
 - **The looks, the gallery or a badge** ("show me the looks", "is there a Kafka logo?", `/diagrams:styles`, `/diagrams:gallery`): `SKILL/gallery.md`.
 - **The version** (`/diagrams:version`): step 1, showing all three lines `--check` prints.
 

@@ -1,0 +1,97 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>How the corner bakery runs</title>
+<style>
+:root{--bg:#ffffff; --ink:#1d1b21; --muted:#5a5662; --rule:#dedbe3; --accent:#6a2c86; --body:system-ui, sans-serif; color-scheme:light}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#151419; --ink:#ebe9ef; --muted:#a6a2ad; --rule:#36343d; --accent:#d4a6ea; color-scheme:dark}}
+:root[data-theme="dark"]{--bg:#151419; --ink:#ebe9ef; --muted:#a6a2ad; --rule:#36343d; --accent:#d4a6ea; color-scheme:dark}
+*{box-sizing:border-box} body{margin:0; background:var(--bg); color:var(--ink); font:17px/1.6 var(--body)}
+main{max-width:920px; margin:0 auto; padding:28px 20px 48px}
+header{display:flex; flex-wrap:wrap; gap:12px; justify-content:space-between; align-items:start}
+h1{font-size:32px; line-height:1.2; margin:0} h2{font-size:22px; margin:40px 0 8px} p{max-width:68ch}
+figure{margin:18px 0} figure img{display:block; width:100%; height:auto} figcaption{color:var(--muted); font-size:15px; margin-top:8px}
+figcaption a{color:var(--accent)}
+img.dark{display:none}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]) img.light{display:none} :root:not([data-theme="light"]) img.dark{display:block}}
+:root[data-theme="dark"] img.light{display:none} :root[data-theme="dark"] img.dark{display:block}
+.dg-theme{display:inline-flex; border:1px solid var(--rule); border-radius:6px; overflow:hidden}
+.dg-theme button{all:unset; cursor:pointer; padding:6px 10px; font-size:14px; color:var(--muted)}
+.dg-theme button[aria-pressed="true"]{color:var(--ink); box-shadow:inset 0 -3px 0 var(--accent)}
+.dg-theme button:focus-visible{outline:3px solid var(--accent); outline-offset:-3px}
+</style>
+</head>
+<body>
+<main>
+<header><h1>How the corner bakery runs</h1>
+<div class="dg-theme" role="group" aria-label="Theme"><button type="button" data-t="light">Light</button><button type="button" data-t="dark">Dark</button><button type="button" data-t="auto">Auto</button></div></header>
+<p>A made-up shop, used to show what <code>compare.js</code> marks between two versions of a page.</p>
+
+<section id="orders">
+<h2>Orders</h2>
+<p>Every order goes through one shared gateway, and the agents service answers questions about it.</p>
+<figure>
+  <img class="light" src="img/order-path.svg" alt="How an order travels"><img class="dark" src="img/order-path-dark.svg" alt="How an order travels">
+  <figcaption>From the till to the order book. <a href="img/order-path.svg" download>Download the drawing</a></figcaption>
+</figure>
+</section>
+
+<section id="copies">
+<h2>Copies</h2>
+<p>The order book is copied to a safe, away from the shop.</p>
+<figure>
+  <img class="light" src="img/nightly-backup.svg" alt="Where the copies go"><img class="dark" src="img/nightly-backup-dark.svg" alt="Where the copies go">
+  <figcaption>One job, one safe. <a href="img/nightly-backup.svg" download>Download the drawing</a></figcaption>
+</figure>
+<ul>
+<li>A copy is tested once a month.</li>
+<li>Only the owner can open the safe.</li>
+</ul>
+</section>
+
+<section id="staff">
+<h2>Signing in</h2>
+<figure>
+  <img class="light" src="img/sign-in.svg" alt="How staff sign in"><img class="dark" src="img/sign-in-dark.svg" alt="How staff sign in">
+  <figcaption>Staff use one page for everything. <a href="img/sign-in.svg" download>Download the drawing</a></figcaption>
+</figure>
+<p>A one-time code replaced the shared password in December.</p>
+</section>
+
+<section id="ovens">
+<h2>Ovens</h2>
+<p>The ovens say how hot they are, once a minute.</p>
+<figure>
+  <img class="light" src="img/oven-sensors.svg" alt="What the ovens report"><img class="dark" src="img/oven-sensors-dark.svg" alt="What the ovens report">
+  <figcaption>Heat only, nothing else. <a href="img/oven-sensors.svg" download>Download the drawing</a></figcaption>
+</figure>
+</section>
+
+<section id="report">
+<h2>The weekly report</h2>
+<figure>
+  <img class="light" src="img/weekly-report.svg" alt="Who reads the weekly report"><img class="dark" src="img/weekly-report-dark.svg" alt="Who reads the weekly report">
+  <figcaption>Sent on Monday morning. <a href="img/weekly-report.svg" download>Download the drawing</a></figcaption>
+</figure>
+</section>
+
+<section id="alarm">
+<h2>Alarms</h2>
+<figure>
+  <img class="light" src="img/night-alarm.svg" alt="Who hears the night alarm"><img class="dark" src="img/night-alarm-dark.svg" alt="Who hears the night alarm">
+  <figcaption>Rings until somebody answers. <a href="img/night-alarm.svg" download>Download the drawing</a></figcaption>
+</figure>
+</section>
+</main>
+<script>
+(() => {
+  const root = document.documentElement, all = document.querySelectorAll('.dg-theme button');
+  const sync = () => all.forEach(b => b.setAttribute('aria-pressed', String(b.dataset.t === (root.dataset.theme || 'auto'))));
+  all.forEach(b => b.addEventListener('click', () => { if (b.dataset.t === 'auto') delete root.dataset.theme; else root.dataset.theme = b.dataset.t; sync(); }));
+  sync();
+})();
+</script>
+</body>
+</html>

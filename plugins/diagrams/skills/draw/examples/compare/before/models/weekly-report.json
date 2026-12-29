@@ -1,0 +1,22 @@
+{
+ "id": "weekly-report",
+ "title": "Who reads the weekly report",
+ "type": "Architecture",
+ "scope": "Corner bakery, one shop",
+ "updated": "2026-11-02",
+ "w": 760,
+ "h": 290,
+ "zones": [
+  {"id": "in", "n": 1, "t": "Bakery office", "x": 20, "y": 100, "w": 210, "h": 170, "c": "violet"},
+  {"id": "run", "n": 2, "t": "Readers", "x": 330, "y": 100, "w": 410, "h": 170, "c": "blue"}
+ ],
+ "nodes": [
+  {"id": "sum", "t": "Report job", "s": ["every Monday"], "in": "in", "x": 40, "y": 160, "w": 170, "h": 64, "b": "g:gear"},
+  {"id": "mail", "t": "Email", "s": ["one page"], "in": "run", "x": 350, "y": 160, "w": 170, "h": 64, "b": "g:inbox"},
+  {"id": "boss", "t": "Owner", "s": ["reads it"], "in": "run", "x": 550, "y": 160, "w": 170, "h": 64, "b": "g:person"}
+ ],
+ "edges": [
+  {"from": "sum", "to": "mail", "pts": [[210, 192], [350, 192]], "l": ["SMTP 587", "report"]},
+  {"from": "mail", "to": "boss", "pts": [[520, 192], [550, 192]]}
+ ]
+}

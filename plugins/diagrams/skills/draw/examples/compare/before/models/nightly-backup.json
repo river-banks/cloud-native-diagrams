@@ -1,0 +1,23 @@
+{
+ "id": "nightly-backup",
+ "title": "Where the copies go",
+ "type": "Architecture",
+ "scope": "Corner bakery, one shop",
+ "updated": "2026-11-02",
+ "w": 760,
+ "h": 290,
+ "zones": [
+  {"id": "in", "n": 1, "t": "Bakery office", "x": 20, "y": 100, "w": 210, "h": 170, "c": "violet"},
+  {"id": "run", "n": 2, "t": "Storage", "x": 330, "y": 100, "w": 410, "h": 170, "c": "blue"}
+ ],
+ "nodes": [
+  {"id": "book", "t": "Order book", "s": ["one row per order"], "in": "in", "x": 40, "y": 160, "w": 170, "h": 64, "b": "g:database"},
+  {"id": "copy", "t": "Copy job", "s": ["every night"], "in": "run", "x": 350, "y": 160, "w": 170, "h": 64, "b": "g:gear"},
+  {"id": "safe", "t": "Safe", "s": ["kept 30 days"], "in": "run", "x": 550, "y": 160, "w": 170, "h": 64, "b": "g:lock", "tag": "due"}
+ ],
+ "edges": [
+  {"from": "book", "to": "copy", "pts": [[210, 192], [350, 192]], "l": ["TCP 5432", "all orders"]},
+  {"from": "copy", "to": "safe", "pts": [[520, 192], [550, 192]]}
+ ],
+ "tags": {"due": {"t": "To confirm", "k": "info", "m": "not agreed yet"}}
+}

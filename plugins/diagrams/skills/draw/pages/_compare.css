@@ -1,0 +1,91 @@
+/* The marks, switches and bar compare.js adds to a page. Every name starts with dgcmp, and every control is reset
+   first, so the page's own styles and these never meet. The tokens are the page templates' own, renamed. */
+:root{--dgcmp-add:#1a7f37; --dgcmp-del:#c0262d; --dgcmp-chg:#7a3fa0; --dgcmp-add-bg:#d9f5e0; --dgcmp-del-bg:#fde0e0; --dgcmp-font:system-ui, -apple-system, 'Segoe UI', sans-serif}
+:root[data-dgcmp-theme="dark"]{--dgcmp-add:#5fd17c; --dgcmp-del:#ff8f8f; --dgcmp-chg:#cfa2ee; --dgcmp-add-bg:#12401f; --dgcmp-del-bg:#571d20}
+[data-dgcmp-hide],.dgcmp-gone[hidden]{display:none!important}
+.dgcmp-ui.dgcmp-ui,.dgcmp-ui.dgcmp-ui *{all:unset; box-sizing:border-box; color:inherit}
+.dgcmp-ui.dgcmp-ui{display:block; color:var(--dgcmp-ink); font:400 14px/1.45 var(--dgcmp-font); text-align:left; letter-spacing:normal; text-transform:none; white-space:normal}
+.dgcmp-ui.dgcmp-ui [hidden]{display:none!important}
+.dgcmp-ui.dgcmp-ui :is(button,summary,input){cursor:pointer}
+.dgcmp-ui.dgcmp-ui :is(button,summary,input):focus-visible{outline:3px solid var(--dgcmp-accent); outline-offset:1px}
+.dgcmp-ui.dgcmp-ui b{font-weight:650}
+
+/* the two-button switch, the same one everywhere */
+.dgcmp-ui.dgcmp-ui .dgcmp-sw{display:inline-flex; border:1px solid var(--dgcmp-muted); border-radius:6px; overflow:hidden; background:var(--dgcmp-bg); flex:none}
+.dgcmp-ui.dgcmp-ui .dgcmp-sw button{padding:5px 11px; font-weight:600; font-size:13px; line-height:1.3; color:var(--dgcmp-muted)}
+.dgcmp-ui.dgcmp-ui .dgcmp-sw button + button{border-left:1px solid var(--dgcmp-muted)}
+.dgcmp-ui.dgcmp-ui .dgcmp-sw button[aria-pressed="true"]{background:var(--dgcmp-ink); color:var(--dgcmp-bg)}
+.dgcmp-ui.dgcmp-ui .dgcmp-sw button:focus-visible{outline-offset:-3px}
+
+/* on a drawing */
+.dgcmp-ui.dgcmp-head{margin:0 0 10px; padding:9px 12px; border:1px solid var(--dgcmp-rule); border-left:4px solid var(--dgcmp-chg); border-radius:4px; background:var(--dgcmp-side); position:sticky; left:0; max-width:min(100%, calc(100vw - 24px)); grid-column:1/-1; flex:1 0 100%}
+.dgcmp-ui.dgcmp-head .dgcmp-row{display:flex; flex-wrap:wrap; align-items:center; gap:6px 14px}
+.dgcmp-ui.dgcmp-head p{display:block; margin-top:6px; overflow-wrap:anywhere; max-width:80ch}
+.dgcmp-ui.dgcmp-head .dgcmp-src{color:var(--dgcmp-muted); font-size:13px}
+.dgcmp-ui.dgcmp-head details{display:block; margin-top:5px}
+.dgcmp-ui.dgcmp-head summary{display:inline-block; text-decoration:underline; text-underline-offset:3px; font-size:13px; padding:3px 0}
+.dgcmp-ui.dgcmp-head ul{display:block; padding-left:18px}
+.dgcmp-ui.dgcmp-head li{display:list-item; list-style:disc; margin-top:3px; overflow-wrap:anywhere}
+.dgcmp-ui.dgcmp-head .dgcmp-key{display:inline-flex; flex-wrap:wrap; gap:4px 12px; font-size:13px; color:var(--dgcmp-muted)}
+.dgcmp-ui.dgcmp-head .dgcmp-key span{display:inline-flex; align-items:center; gap:5px}
+.dgcmp-ui.dgcmp-head .dgcmp-key i{width:20px; height:14px; border-radius:3px; font:700 11px/11px var(--dgcmp-font); text-align:center}
+.dgcmp-ui.dgcmp-head .dgcmp-link{text-decoration:underline; text-underline-offset:3px; font-size:13px; padding:3px 0}
+.dgcmp-hold{display:block}
+.dgcmp-pair{display:block}
+.dgcmp-ghost{display:grid!important; place-items:center; border:2px dashed var(--dgcmp-muted); border-radius:6px; color:var(--dgcmp-muted); font:400 15px/1.4 var(--dgcmp-font); padding:14px; align-content:start; justify-items:stretch; box-sizing:border-box}
+.dgcmp-gone.dgcmp-gone:is(li){list-style:none; counter-increment:list-item 0!important}   /* a place held for an item is not an item: the numbers stay the page's own */
+.dgcmp-gone.dgcmp-gone:is(li)::before{content:none!important}
+.dgcmp-gone:where(span){display:block; margin:12px 0}
+
+/* the outlines: solid and + for added, dashed and - for removed, dotted and ~ for reworded or changed */
+.dgcmp-boxes{position:absolute; pointer-events:none; display:block; margin:0; padding:0; border:0; background:none}
+.dgcmp-boxes > div{position:absolute; left:0; top:0; width:100%; height:100%; margin:0; padding:0; border:0; background:none}
+.dgcmp-boxes i{position:absolute; display:block; box-sizing:content-box; margin:-5px 0 0 -5px; padding:5px}
+.dgcmp-boxes i > b{position:absolute; inset:0; display:block; box-sizing:border-box; border:3px var(--dgcmp-line) var(--dgcmp-c); border-radius:8px}
+.dgcmp-boxes i::after,.dgcmp-ui.dgcmp-head .dgcmp-key i::after{content:var(--dgcmp-sign)}
+.dgcmp-boxes i::after{position:absolute; top:-10px; right:-10px; width:18px; height:18px; border-radius:9px; background:var(--dgcmp-c); color:var(--dgcmp-bg); font:700 14px/18px var(--dgcmp-font); text-align:center}
+.dgcmp-k-added.dgcmp-k-added{--dgcmp-c:var(--dgcmp-add); --dgcmp-sign:'+'; --dgcmp-line:solid}
+.dgcmp-k-removed.dgcmp-k-removed{--dgcmp-c:var(--dgcmp-del); --dgcmp-sign:'\2212'; --dgcmp-line:dashed}
+.dgcmp-k-changed.dgcmp-k-changed{--dgcmp-c:var(--dgcmp-chg); --dgcmp-sign:'~'; --dgcmp-line:dotted}
+.dgcmp-ui.dgcmp-head .dgcmp-key i{border:2px var(--dgcmp-line) var(--dgcmp-c); color:var(--dgcmp-c)}
+/* a small picture gets thinner outlines */
+.dgcmp-boxes.dgcmp-small i{padding:3px; margin:-3px 0 0 -3px}
+.dgcmp-boxes.dgcmp-small i > b{border-width:2px; border-radius:5px}
+.dgcmp-boxes.dgcmp-small i::after{top:-8px; right:-8px; width:13px; height:13px; font:700 11px/13px var(--dgcmp-font)}
+:root[data-dgcmp-plain] .dgcmp-boxes{display:none}
+
+/* on the words */
+ins.dgcmp-w,del.dgcmp-w{color:var(--dgcmp-ink); border-radius:2px; box-decoration-break:clone; -webkit-box-decoration-break:clone}
+ins.dgcmp-w{background:var(--dgcmp-add-bg); text-decoration:underline 2px var(--dgcmp-add); text-underline-offset:3px}
+del.dgcmp-w{background:var(--dgcmp-del-bg); text-decoration:line-through 2px var(--dgcmp-del)}
+.dgcmp-edge{position:absolute; left:var(--dgcmp-x,-12px); top:0; bottom:0; width:4px; border-radius:2px; background:var(--dgcmp-chg); border:0!important; pointer-events:none}
+.dgcmp-edge.dgcmp-k-added{background:var(--dgcmp-add)} .dgcmp-edge.dgcmp-k-removed{background:repeating-linear-gradient(var(--dgcmp-del) 0 6px, transparent 6px 10px)}
+.dgcmp-ui.dgcmp-tx{display:inline-block; margin:2px 0 2px 8px; vertical-align:middle; font-size:12px}
+.dgcmp-ui.dgcmp-tx .dgcmp-sw button{padding:2px 7px; font-size:12px}
+.dgcmp-ui.dgcmp-tx small{margin-right:6px; color:var(--dgcmp-muted); font-size:12px}
+
+/* the bar */
+.dgcmp-ui.dgcmp-bar{position:fixed; left:0; right:0; bottom:0; z-index:2147483000; background:var(--dgcmp-bg); border-top:1px solid var(--dgcmp-muted); padding:7px max(12px, env(safe-area-inset-right,0px)) max(7px, env(safe-area-inset-bottom,0px)) max(12px, env(safe-area-inset-left,0px))}
+.dgcmp-ui.dgcmp-bar .dgcmp-line{display:flex; align-items:center; gap:8px 14px; max-width:1200px; margin:0 auto; justify-content:space-between}
+.dgcmp-ui.dgcmp-bar .dgcmp-count{min-width:0; padding:5px 0; font-weight:600; text-decoration:underline; text-underline-offset:3px; overflow-wrap:anywhere}
+.dgcmp-ui.dgcmp-bar span.dgcmp-count{text-decoration:none}
+.dgcmp-ui.dgcmp-bar .dgcmp-nav{display:inline-flex; gap:6px; flex:none}
+.dgcmp-ui.dgcmp-bar .dgcmp-nav button{border:1px solid var(--dgcmp-muted); border-radius:6px; padding:5px 10px; font-size:13px; line-height:1.3; font-weight:600; white-space:nowrap}
+.dgcmp-ui.dgcmp-bar .dgcmp-list{max-width:1200px; margin:0 auto; max-height:min(56vh, 480px); overflow-y:auto; border-bottom:1px solid var(--dgcmp-rule); padding:4px 0 10px; margin-bottom:7px; display:block}
+.dgcmp-ui.dgcmp-bar label{display:flex; align-items:center; gap:8px; padding:6px 0; font-size:13px}
+.dgcmp-ui.dgcmp-bar input{appearance:auto; -webkit-appearance:auto; width:16px; height:16px; flex:none}
+.dgcmp-ui.dgcmp-bar ol{display:block}
+.dgcmp-ui.dgcmp-bar li{display:block; border-top:1px solid var(--dgcmp-rule)}
+.dgcmp-ui.dgcmp-bar li button{display:block; width:100%; padding:7px 4px; overflow-wrap:anywhere}
+.dgcmp-ui.dgcmp-bar li button:hover{background:var(--dgcmp-side)}
+.dgcmp-ui.dgcmp-bar li small{display:block; font-size:12px; color:var(--dgcmp-muted)}
+.dgcmp-ui.dgcmp-bar li span{display:block; font-size:13px}
+.dgcmp-ui.dgcmp-bar .dgcmp-notes p{display:block; font-size:13px; color:var(--dgcmp-muted); padding:6px 4px 0; overflow-wrap:anywhere}
+.dgcmp-ui.dgcmp-bar .dgcmp-sr{position:absolute; width:1px; height:1px; overflow:hidden; clip-path:inset(50%)}
+.dgcmp-ui.dgcmp-bar .dgcmp-short{display:none}
+@media (max-width:640px){
+  .dgcmp-ui.dgcmp-bar .dgcmp-line{gap:8px; font-size:13px}
+  .dgcmp-ui.dgcmp-bar .dgcmp-long{display:none} .dgcmp-ui.dgcmp-bar .dgcmp-short{display:inline}
+  .dgcmp-ui.dgcmp-bar .dgcmp-sw button{padding:7px 9px} .dgcmp-ui.dgcmp-bar .dgcmp-nav button{padding:7px 12px}
+}
+@media print{.dgcmp-bar,.dgcmp-sw{display:none!important}}

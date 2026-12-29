@@ -1,0 +1,22 @@
+{
+ "id": "oven-sensors",
+ "title": "What the ovens report",
+ "type": "Architecture",
+ "scope": "Corner bakery, one shop",
+ "updated": "2026-12-20",
+ "w": 760,
+ "h": 290,
+ "zones": [
+  {"id": "in", "n": 1, "t": "Kitchen", "x": 20, "y": 100, "w": 210, "h": 170, "c": "violet"},
+  {"id": "run", "n": 2, "t": "Bakery office", "x": 330, "y": 100, "w": 410, "h": 170, "c": "blue"}
+ ],
+ "nodes": [
+  {"id": "oven", "t": "Oven", "s": ["heat, every minute"], "in": "in", "x": 40, "y": 160, "w": 170, "h": 64, "b": "g:activity"},
+  {"id": "hub", "t": "Sensor hub", "s": ["keeps one day"], "in": "run", "x": 350, "y": 160, "w": 170, "h": 64, "b": "g:server"},
+  {"id": "board", "t": "Wall screen", "s": ["shows today"], "in": "run", "x": 550, "y": 160, "w": 170, "h": 64, "b": "g:laptop"}
+ ],
+ "edges": [
+  {"from": "oven", "to": "hub", "pts": [[210, 192], [350, 192]], "l": ["MQTT 1883", "heat"]},
+  {"from": "hub", "to": "board", "pts": [[520, 192], [550, 192]]}
+ ]
+}

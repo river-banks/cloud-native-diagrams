@@ -649,6 +649,10 @@ GALLERY_COMMAND = ('---\ndescription: Browse every kind of diagram, page layout,
                    'the words to ask for it.\nargument-hint: "[kind | layout | look]"\n---\n\n'
                    'Use the `draw` skill from this plugin: read its `gallery.md` and follow "Everything". The request: $ARGUMENTS\n')
 
+COMPARE_COMMAND = ('---\ndescription: Show what changed between two versions of a page with diagrams, as the whole new page with a Before / After '
+                   'switch on every change.\nargument-hint: "OLD NEW (HTML files, or REV:path/to/page.html)"\n---\n\n'
+                   'Use the `draw` skill from this plugin: read its `pages.md` and follow "What changed between two versions". The request: $ARGUMENTS\n')
+
 VERSION_COMMAND = ('---\ndescription: Say which version of diagrams is installed, the latest published version, and whether '
                    'this copy is behind.\n---\n\n'
                    'Use the `draw` skill from this plugin and run its step 1 (Version) now, showing all three lines it prints.\n')
@@ -670,6 +674,7 @@ def build_plugin():
     os.makedirs(os.path.join(out, 'commands'))
     for dest, text in [(('commands', 'styles.md'), STYLES_COMMAND), (('commands', 'page.md'), PAGE_COMMAND),
                        (('commands', 'gallery.md'), GALLERY_COMMAND), (('commands', 'version.md'), VERSION_COMMAND),
+                       (('commands', 'compare.md'), COMPARE_COMMAND),
                        (('skills', 'draw', 'SKILL.md'), skill_md()), (('skills', 'draw', 'VERSION'), plugin_version() + '\n')]:
         with open(os.path.join(out, *dest), 'w', encoding='utf-8', newline='\n') as f: f.write(text)
     n = 0

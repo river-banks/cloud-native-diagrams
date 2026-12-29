@@ -1,0 +1,25 @@
+{
+ "id": "order-path",
+ "title": "How an order travels",
+ "type": "Architecture",
+ "scope": "Corner bakery, one shop",
+ "updated": "2026-11-02",
+ "w": 760,
+ "h": 370,
+ "zones": [
+  {"id": "in", "n": 1, "t": "Shop floor", "x": 20, "y": 100, "w": 210, "h": 250, "c": "violet"},
+  {"id": "run", "n": 2, "t": "Bakery office", "x": 330, "y": 100, "w": 410, "h": 250, "c": "blue"}
+ ],
+ "nodes": [
+  {"id": "till", "t": "Till", "s": ["orders, returns"], "in": "in", "x": 40, "y": 160, "w": 170, "h": 64, "b": "g:package"},
+  {"id": "gw", "t": "Staff gateway", "s": ["checks who is asking"], "in": "run", "x": 350, "y": 160, "w": 170, "h": 64, "b": "g:shield"},
+  {"id": "orders", "t": "Order book", "s": ["one row per order"], "in": "run", "x": 550, "y": 160, "w": 170, "h": 64, "b": "g:database"},
+  {"id": "queue", "t": "Queue", "s": ["orders waiting"], "in": "run", "x": 550, "y": 262, "w": 170, "h": 64, "b": "g:layers"}
+ ],
+ "edges": [
+  {"from": "till", "to": "gw", "pts": [[210, 192], [350, 192]], "l": ["HTTPS 443", "new order"], "step": 1},
+  {"from": "gw", "to": "orders", "pts": [[520, 192], [550, 192]], "step": 2},
+  {"from": "orders", "to": "queue", "pts": [[635, 224], [635, 262]]},
+  {"from": "queue", "to": "gw", "pts": [[550, 294], [435, 294], [435, 224]], "dash": 1}
+ ]
+}
